@@ -2990,13 +2990,14 @@ def compilar_articulo(
                 "html_pdf": f'<h2 data-blk="{blk_id}">{b["html"]}</h2>',
             })
         elif b["tipo"] == "blockquote":
+            frag_enlazado = motor_citas.enlazar_fragmento(b["html"])
             cuerpo_bloques.append({
                 "id": blk_id,
                 "tipo": "blockquote",
                 "html": b["html"],
                 "movible": True,
-                "html_ojs": f"<blockquote>{motor_citas.enlazar_fragmento(b['html'])}</blockquote>",
-                "html_pdf": f'<blockquote data-blk="{blk_id}">{motor_citas.enlazar_fragmento(b["html"])}</blockquote>',
+                "html_ojs": f"<blockquote>{frag_enlazado}</blockquote>",
+                "html_pdf": f'<blockquote data-blk="{blk_id}">{frag_enlazado}</blockquote>',
             })
         elif b["tipo"] == "fecha":
             cuerpo_bloques.append({
@@ -3008,20 +3009,31 @@ def compilar_articulo(
                 "html_pdf": f'<p class="fecha-manuscrito" data-blk="{blk_id}">{b["html"]}</p>',
             })
         elif b["tipo"] == "p":
+            frag_enlazado = motor_citas.enlazar_fragmento(b["html"])
             cuerpo_bloques.append({
                 "id": blk_id,
                 "tipo": "p",
                 "html": b["html"],
                 "movible": True,
-                "html_ojs": f"<p>{motor_citas.enlazar_fragmento(b['html'])}</p>",
-                "html_pdf": f'<p data-blk="{blk_id}">{motor_citas.enlazar_fragmento(b["html"])}</p>',
+                "html_ojs": f"<p>{frag_enlazado}</p>",
+                "html_pdf": f'<p data-blk="{blk_id}">{frag_enlazado}</p>',
             })
         elif b["tipo"] == "FIGURA":
             num = b["num"]
             info = figuras_cfg.get(num) or figuras_cfg.get(str(num)) or {}
             nombre_img = obtener_imagen_figura(carpeta, carpeta_salida_fig, art_id, num, info.get("archivo", ""))
             clase_ancho = clase_ancho_recurso(info, perfil, ruta_img=carpeta_salida_fig / nombre_img)
-            alto_max_cfg = str(info.get("alto_max") or info.get("max_height") or "").strip()
+            alto_max_cfg = str(
+                info.get("alto") or info.get("alto_max") or info.get("max_height") or ""
+            ).strip()
+            if alto_max_cfg and alto_max_cfg.replace(".", "", 1).isdigit():
+                alto_max_cfg = f"{alto_max_cfg}mm"
+            estilo_img_pdf = ""
+            if alto_max_cfg:
+                if "ancho-completo" in clase_ancho:
+                    estilo_img_pdf = f' style="max-height: {html.escape(alto_max_cfg)}; width: 100%; height: auto;"'
+                else:
+                    estilo_img_pdf = f' style="max-height: {html.escape(alto_max_cfg)};"'
             ruta_rel_html = f"figuras/{nombre_img}"
             flujo_fijo = str(info.get("flujo", "")).strip().lower() in ("fijo", "fixed", "anclado", "estatico", "estático")
 
@@ -3050,7 +3062,7 @@ def compilar_articulo(
                 ),
                 "html_pdf": (
                     f'<figure class="rma-figura {clase_ancho}" id="fig-{num}" data-blk="{blk_id}">\n'
-                    f'  <img src="{html.escape(ruta_rel_html)}" alt="{etiq_figura} {num}">\n'
+                    f'  <img src="{html.escape(ruta_rel_html)}" alt="{etiq_figura} {num}"{estilo_img_pdf}>\n'
                     f'  <figcaption>\n'
                     f'{_html_caption_bilingue("Figura", "Figure", num, cap_es, cap_en, idioma_art)}\n'
                     f'  </figcaption>\n'
@@ -3275,7 +3287,7 @@ def compilar_articulo(
                 meta_autores_head.append(f'    <meta name="citation_author_orcid" content="{html.escape(orcid_url)}">')
     meta_autores_head_str = ("\n" + "\n".join(meta_autores_head)) if meta_autores_head else ""
     refs_con_backlinks = motor_citas.renderizar_referencias_con_backlinks(art["referencias"])
-    refs_html = "\n".join(f'      <p class="ref-item">{r}</p>' for r in refs_con_backlinks)
+    refs_html = "\n".join(f"      {r}" for r in refs_con_backlinks)
 
     notas_html_section = ""
     if art["notas_usadas"]:
@@ -3322,6 +3334,7 @@ def compilar_articulo(
     doi_raw = str(meta.get("doi", "")).strip() or "https://doi.org/10.31048/xxxxxx"
     doi_href = normalizar_url_doi(doi_raw)
     seccion = str(meta.get("seccion", "Artículos")).strip()
+    dossier_nombre = str(meta.get("dossier_nombre") or meta.get("dossier") or "").strip()
     idioma_art = normalizar_codigo_idioma(meta.get("idioma", "")) or detectar_idioma_texto(" ".join(re.sub(r"<[^>]+>", " ", b.get("html", "")) for b in cuerpo_bloques[:8]) or f"{titulo_plano} {art.get('resumen', '')} {art.get('abstract', '')}")
     idioma_local_art = "pt" if (idioma_art == "pt" or art.get("idioma_resumen_local") == "pt") else "es"
     es_ingles = (idioma_art == "en")
@@ -3424,6 +3437,7 @@ def compilar_articulo(
                 {logo_html_tag}
                 <span class="sigla-rma">{html.escape(sigla)}</span>
                 <span class="seccion-rma">{html.escape(seccion)}</span>
+                {f'<div class="dossier-nombre-corto">{html.escape(dossier_nombre)}</div>' if dossier_nombre else ""}
             </div>
             <div class="datos-cabezal-der">
                 <span class="nombre-revista-cabezal">{html.escape(titulo_revista)}</span>
@@ -3479,7 +3493,7 @@ def compilar_articulo(
                 "id": rid,
                 "tipo": "ref",
                 "movible": True,
-                "html_pdf": f'<div class="referencias" data-blk="{rid}"><p class="ref-item">{r_html_con_id}</p></div>',
+                "html_pdf": f'<div class="referencias" data-blk="{rid}">{r_html_con_id}</div>',
             })
 
     def _emparejar_figuras_columna(lista_blks: list[dict]) -> list[dict]:
@@ -3868,8 +3882,10 @@ def compilar_articulo(
             "pagina_inicio": fpage_str,
             "pagina_fin": lpage_str,
         }
+        if dossier_nombre:
+            campos_sync["dossier_nombre"] = dossier_nombre
         if meta_overrides:
-            for k in ("codigo_publicacion", "seccion", "volumen", "numero", "anio", "formato"):
+            for k in ("codigo_publicacion", "seccion", "dossier_nombre", "volumen", "numero", "anio", "formato"):
                 if k in meta_overrides and str(meta_overrides[k]).strip() != "":
                     campos_sync[k] = str(meta_overrides[k]).strip()
         actualizar_yaml_campos(ruta_meta_yaml, campos_sync)
