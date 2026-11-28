@@ -288,6 +288,14 @@ class MotorCitacionesRMA:
         if len(candidatos) == 1:
             return candidatos[0]
 
+        es_et_al = bool(
+            re.search(
+                r"\bet\.?\s+al\.?\b|\by\s+(?:coautores?|colaboradores?|cols?\.?|otros)\b|\b(?:and|&)\s+(?:colleagues|co-?authors|others)\b",
+                autor_txt,
+                flags=re.I,
+            )
+        )
+
         # Desambiguación por segundo apellido cuando el mismo primer autor tiene >1 obra en el mismo año
         if clave2:
             for c in candidatos:
@@ -296,6 +304,14 @@ class MotorCitacionesRMA:
                     or clave2 in c.segundo_apellido_clave
                     or c.segundo_apellido_clave in clave2
                 ):
+                    return c
+        elif es_et_al:
+            for c in candidatos:
+                if c.segundo_apellido_clave:
+                    return c
+        else:
+            for c in candidatos:
+                if not c.segundo_apellido_clave:
                     return c
         return candidatos[0]
 
@@ -398,8 +414,8 @@ class MotorCitacionesRMA:
             rf"(?:['’]s)?"
         )
         re_prefijo_paren = (
-            r"(?:(?:e\.?\s*g\.?|i\.?\s*e\.?|por\s+ejemplo|véase|ver\s+también|ver|"
-            r"cf\.?|cfr\.?|sensu|contra|según|entre\s+otros|citado\s+en|en)\s*,?\s*)*"
+            r"(?:(?:e\.?\s*g\.?|i\.?\s*e\.?|por\s+ejemplo|véase\b|ver\s+también\b|ver\b|"
+            r"cf\.?|cfr\.?|sensu\b|contra\b|según\b|entre\s+otros\b|citado\s+en\b|en\b)\s*,?\s*)*"
         )
         re_lista_anios = (
             rf"{self.RE_ANIO}{self.RE_PAG}"
