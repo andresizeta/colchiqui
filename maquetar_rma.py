@@ -1232,27 +1232,70 @@ def resolver_html_tabla(
     return f"<p><strong>[Tabla {num} pendiente de incorporar]</strong></p>"
 
 
-def parsear_manuscrito(ruta_docx: Path) -> dict:
+# === CATEGORIA AISLADA: EDITORIAL E INTRODUCCION DOSSIER ===
+def _normalizar_texto_seccion(val: str) -> str:
+    import unicodedata
+    s = unicodedata.normalize("NFD", str(val or "")).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def resolver_categoria_layout(art: dict | None = None, meta: dict | None = None) -> str:
+    """Devuelve 'editorial', 'intro_dossier' o 'articulo' (por defecto)."""
+    art = art or {}
+    meta = meta or {}
+    for fuente in (meta, art):
+        cat = _normalizar_texto_seccion(fuente.get("layout_categoria") or fuente.get("tipo_documento") or "")
+        if cat in ("editorial",):
+            return "editorial"
+        if cat in ("intro_dossier", "intro dossier", "introduccion dossier", "introduccion al dossier", "dossier_intro"):
+            return "intro_dossier"
+        if cat in ("articulo", "articulos", "article", "investigacion"):
+            return "articulo"
+
+    sec = _normalizar_texto_seccion(meta.get("seccion") or art.get("seccion") or "")
+    if sec == "editorial" or sec.startswith("editorial "):
+        return "editorial"
+    if sec in ("introduccion dossier", "introduccion al dossier", "intro dossier", "presentacion dossier", "presentacion del dossier"):
+        return "intro_dossier"
+    return "articulo"
+
+
+def es_layout_editorial_o_intro(art: dict | None = None, meta: dict | None = None) -> bool:
+    return resolver_categoria_layout(art, meta) in ("editorial", "intro_dossier")
+# === FIN CATEGORIA AISLADA ===
+
+def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
     # Extrae metadatos del frente, cuerpo estructurado, notas al pie y bibliografía (ES y EN).
     doc = Document(ruta_docx)
     notas_docx = extraer_notas_al_pie(ruta_docx)
     notas_usadas = []
 
     parrafos = [p for p in doc.paragraphs if p.text.strip() and p.text.strip() != "."]
-    if len(parrafos) < 6:
+    if len(parrafos) < 4:
         raise ValueError(f"El manuscrito {ruta_docx.name} tiene muy pocos párrafos para extraer la estructura RMA.")
 
+    es_breve = es_layout_editorial_o_intro(None, meta)
+    indice_inicio_cuerpo = 3
     t0_html = limpiar_enfasis_externo(paragraph_a_html(parrafos[0], notas_docx, notas_usadas))
     t1_html = limpiar_enfasis_externo(paragraph_a_html(parrafos[1], notas_docx, notas_usadas))
-    if detectar_idioma_texto(parrafos[0].text) == "en" and detectar_idioma_texto(parrafos[1].text) in ("es", "pt"):
-        titulo_es, titulo_en = t1_html, t0_html
+
+    if es_breve and re.search(r"(@|orcid|universidad|conicet|instituto|museo|facultad|centro|consejo)", parrafos[2].text, re.I):
+        # Título único en parrafos[0], autor en parrafos[1], afiliaciones desde parrafos[2]
+        titulo_es = t0_html
+        titulo_en = ""
+        autores_html = t1_html
+        indice_inicio_cuerpo = 2
     else:
-        titulo_es, titulo_en = t0_html, t1_html
+        if detectar_idioma_texto(parrafos[0].text) == "en" and detectar_idioma_texto(parrafos[1].text) in ("es", "pt"):
+            titulo_es, titulo_en = t1_html, t0_html
+        else:
+            titulo_es, titulo_en = t0_html, t1_html
+        autores_html = limpiar_enfasis_externo(paragraph_a_html(parrafos[2], notas_docx, notas_usadas))
 
     data = {
         "titulo_es": titulo_es,
         "titulo_en": titulo_en,
-        "autores": limpiar_enfasis_externo(paragraph_a_html(parrafos[2], notas_docx, notas_usadas)),
+        "autores": autores_html,
         "afiliaciones": [],
         "resumen": "",
         "palabras_clave": "",
@@ -1279,7 +1322,7 @@ def parsear_manuscrito(ruta_docx: Path) -> dict:
     )
 
     estado = "afiliaciones"
-    for p in parrafos[3:]:
+    for p in parrafos[indice_inicio_cuerpo:]:
         texto_plano = p.text.strip()
         low = re.sub(r"\s+", " ", texto_plano).strip().lower()
         html_p = enlazar_urls_y_correos(paragraph_a_html(p, notas_docx, notas_usadas))
@@ -1308,8 +1351,33 @@ def parsear_manuscrito(ruta_docx: Path) -> dict:
             estado = "cuerpo"
 
         if estado == "afiliaciones":
-            data["afiliaciones"].append(html_p)
-        elif estado == "resumen":
+            if es_breve:
+                _parece_inst = bool(re.search(
+                    r"(?:universidad|university|conicet|instituto|institute|museo|museum|facultad|faculty|"
+                    r"centro|center|centre|consejo|escuela|departamento|department|laboratorio|laboratory|"
+                    r"fundaci[oó]n|foundation|observatorio|academia|colegio|argentina|brasil|brazil|chile|"
+                    r"m[eé]xico|mexico|colombia|per[uú]|uruguay|espa[nñ]a|spain|france|francia|usa|ee\.?\s*uu\.?|"
+                    r"@|orcid|ror\.org)",
+                    texto_plano,
+                    re.I,
+                ))
+                _es_inicio_narrativo = (
+                    es_subtitulo(p, texto_plano)
+                    or len(texto_plano) >= 220
+                    or (not _parece_inst and len(texto_plano) >= 160)
+                    or (len(data["afiliaciones"]) >= 1 and not _parece_inst and (
+                        len(texto_plano) >= 100 or texto_plano.startswith(('"', '“', '«', "'"))
+                    ))
+                )
+                if _es_inicio_narrativo:
+                    estado = "cuerpo"
+                else:
+                    data["afiliaciones"].append(html_p)
+                    continue
+            else:
+                data["afiliaciones"].append(html_p)
+                continue
+        if estado == "resumen":
             data["resumen"] += f"<p>{html_p}</p>"
         elif estado == "abstract":
             data["abstract"] += f"<p>{html_p}</p>"
@@ -2608,6 +2676,8 @@ def generar_xml_scielo(
         article_type = "editorial"
     elif "resena" in sec_low:
         article_type = "book-review"
+    elif sec_low == "editorial" or sec_low.startswith("editorial ") or "introduccion" in sec_low or "presentacion" in sec_low:
+        article_type = "editorial"
     elif sec_low.startswith("nota"):
         article_type = "brief-report"
     elif "foro" in sec_low:
@@ -2889,7 +2959,7 @@ def compilar_articulo(
     css_origen = dir_script / ("rma_print_tradicional.css" if perfil == "tradicional" else "rma_print_moderno.css")
 
     rec = cargar_config(carpeta / f"{art_id}_recursos", obligatorio=False)
-    art = parsear_manuscrito(ruta_manuscrito)
+    art = parsear_manuscrito(ruta_manuscrito, meta)
 
     tablas_html = []
     ruta_tablas = carpeta / f"{art_id}_tablas.docx"
@@ -3431,7 +3501,7 @@ def compilar_articulo(
         </div>
     </footer>
 
-    <header class="portada-articulo">
+    <header class="portada-articulo{' layout-editorial-intro' if es_layout_editorial_o_intro(art, meta) else ''}">
         <div class="cabezal-revista">
             <div class="marca-rma-vertical">
                 {logo_html_tag}
@@ -3450,7 +3520,7 @@ def compilar_articulo(
         <div class="bloque-titulos">
             <h1 class="titulo-es">{art['titulo_es']}</h1>
             <div class="acento-titulo"></div>
-            <p class="titulo-en">{art['titulo_en']}</p>
+            {f"<p class=\"titulo-en\">{art['titulo_en']}</p>" if (not es_layout_editorial_o_intro(art, meta) or str(art.get('titulo_en') or '').strip()) else ""}
         </div>
 
         <div class="bloque-autoria">
@@ -3460,7 +3530,7 @@ def compilar_articulo(
             </div>
         </div>
 
-        <div class="bloque-resumenes">
+        {"" if (es_layout_editorial_o_intro(art, meta) and not (str(art.get('resumen') or '').strip() or str(art.get('abstract') or '').strip())) else f"""<div class="bloque-resumenes">
             <h3>{'Abstract' if es_ingles else ('Resumo' if idioma_local_art == 'pt' else 'Resumen')}</h3>
             {art['abstract'] if es_ingles else art['resumen']}
             <p class="keywords">{art['keywords'] if es_ingles else art['palabras_clave']}</p>
@@ -3468,7 +3538,7 @@ def compilar_articulo(
             <h3>{('Resumo' if idioma_local_art == 'pt' else 'Resumen') if es_ingles else 'Abstract'}</h3>
             {art['resumen'] if es_ingles else art['abstract']}
             <p class="keywords">{art['palabras_clave'] if es_ingles else art['keywords']}</p>
-        </div>
+        </div>"""}
     </header>
 
     <hr class="divisor-portada">

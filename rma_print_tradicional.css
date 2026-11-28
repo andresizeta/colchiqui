@@ -230,8 +230,8 @@ a {
 }
 
 .bloque-titulos {
-    margin-top: -2mm;
-    margin-left: 28mm;
+    margin-top: 2mm;
+    margin-left: 0;
     margin-bottom: 3mm;
     text-align: right;
 }
@@ -377,7 +377,7 @@ span.footnote {
     content: counter(footnote);
     font-size: 68%;
     vertical-align: super;
-    line-height: none;
+    line-height: 1;
 }
 ::footnote-marker {
     content: counter(footnote) ". ";
@@ -633,4 +633,131 @@ a.cita-bib {
     color: inherit;
     text-decoration: none;
     border-bottom: none;
+}
+
+/* === BLOQUE CABEZAL 2 COLUMNAS + TITULOS + AUTORIA (INICIO) === */
+@page :first {
+    margin-top: 22mm;
+    margin-left: 25mm;
+}
+
+.cabezal-revista {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 5mm;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0;
+}
+
+.marca-rma-vertical {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    flex: 0 0 36mm;
+    width: 36mm;
+    min-width: 36mm;
+    max-width: 36mm;
+    box-sizing: border-box;
+}
+
+.logo-rma-img {
+    width: 20mm;
+    height: 25mm;
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto 1mm auto;
+}
+
+.sigla-rma {
+    font-family: Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-weight: 400;
+    font-size: 13pt;
+    line-height: 1.05;
+    letter-spacing: 0.4pt;
+    text-transform: uppercase;
+    margin: 0;
+}
+
+.seccion-rma {
+    font-family: Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-weight: 400;
+    font-size: 8.2pt;
+    line-height: 1.15;
+    text-transform: none;
+    letter-spacing: 0;
+    margin-top: 0.4mm;
+    max-width: 100%;
+}
+
+.dossier-nombre-corto {
+    font-family: Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-weight: 400;
+    font-style: italic;
+    font-size: 6.8pt;
+    line-height: 1.12;
+    text-transform: none;
+    margin-top: 0.5mm;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: break-word;
+}
+
+.datos-cabezal-der {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+}
+
+.bloque-titulos {
+    clear: none;
+    width: auto;
+    box-sizing: border-box;
+    margin-left: 41mm !important;
+    margin-top: -17mm !important;
+    margin-bottom: 3.5mm;
+    text-align: right;
+    overflow-wrap: break-word;
+}
+
+.bloque-autoria {
+    clear: both;
+    width: 100%;
+    margin-left: 0 !important;
+    margin-top: 2mm;
+    margin-bottom: 3mm;
+    box-sizing: border-box;
+    text-align: right;
+}
+
+.bloque-autoria .autores {
+    margin-left: 41mm;
+    margin-bottom: 3.8mm;
+    text-align: right;
+}
+
+.bloque-autoria .afiliaciones {
+    width: 100%;
+    text-align: right;
+}
+
+.bloque-autoria .afil {
+    margin-bottom: 2.6mm;
+    text-align: right;
+}
+/* === BLOQUE CABEZAL 2 COLUMNAS + TITULOS + AUTORIA (FIN) === */
+
+/* === LAYOUT AISLADO: EDITORIAL E INTRODUCCION DOSSIER === */
+.portada-articulo.layout-editorial-intro {
+    margin-bottom: 3.5mm;
+    padding-bottom: 2mm;
+}
+.portada-articulo.layout-editorial-intro .bloque-autoria {
+    margin-bottom: 1.5mm;
 }
