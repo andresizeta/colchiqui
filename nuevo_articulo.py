@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 import yaml
 
-SECCIONES = ['Arqueología', 'Antropología Biológica', 'Antropología Social', 'Museología', 'Dossier']
+SECCIONES = ['Arqueología', 'Antropología Biológica', 'Antropología Social', 'Museología', 'Dossier', 'Editorial', 'Introducción Dossier']
 
 EXT_IMAGEN = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp")
 EXT_TABLA = (".docx", ".xlsx", ".csv")
@@ -190,6 +191,14 @@ def ejecutar_flujo_interactivo(carpeta: str | Path, id_ojs: str = "") -> tuple[P
     else:
         seccion = sel_sec
 
+    dossier_prev = str(meta_prev.get("dossier_nombre") or meta_prev.get("dossier") or "").strip()
+    sec_norm = unicodedata.normalize("NFD", seccion.lower())
+    sec_norm = "".join(c for c in sec_norm if unicodedata.category(c) != "Mn")
+    if "dossier" in sec_norm or dossier_prev:
+        dossier_nombre = _pedir("Nombre del dossier", dossier_prev).strip()
+    else:
+        dossier_nombre = ""
+
     formato = _pedir("Formato (tradicional / moderno)", str(meta_prev.get("formato") or "tradicional"))
     volumen = _pedir("Volumen", str(meta_prev.get("volumen") or defs_carpeta["volumen"]))
     numero = _pedir("Número", str(meta_prev.get("numero") or defs_carpeta["numero"]))
@@ -294,6 +303,7 @@ def ejecutar_flujo_interactivo(carpeta: str | Path, id_ojs: str = "") -> tuple[P
         "formato": formato,
         "codigo_publicacion": codigo_pub,
         "seccion": seccion,
+        "dossier_nombre": dossier_nombre,
         "volumen": str(volumen),
         "numero": str(numero),
         "anio": str(anio),

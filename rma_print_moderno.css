@@ -647,3 +647,102 @@ a.cita-bib {
     text-decoration: none;
     border-bottom: none;
 }
+
+/* === BLOQUE CABEZAL 2 COLUMNAS + TITULOS + AUTORIA (INICIO) === */
+@page :first {
+    margin-top: 22mm;
+    margin-left: 25mm;
+}
+
+.cabezal-revista {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 5mm;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 4.5mm;
+}
+
+.marca-rma-vertical {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    flex: 0 0 auto;
+    min-width: 20mm;
+    max-width: 58mm;
+}
+
+.logo-rma-img {
+    width: 20mm;
+    height: 25mm;
+    object-fit: contain;
+    display: block;
+    margin-bottom: 1mm;
+}
+
+.sigla-rma {
+    font-family: Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-weight: 700;
+    font-size: 11.5pt;
+    line-height: 1.05;
+    letter-spacing: 0.4pt;
+    text-transform: uppercase;
+    margin: 0;
+}
+
+.seccion-rma {
+    font-family: Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-weight: 400;
+    font-size: 8.4pt;
+    line-height: 1.15;
+    text-transform: none;
+    letter-spacing: 0;
+    margin-top: 0.7mm;
+}
+
+.dossier-nombre-corto {
+    font-family: Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-weight: 400;
+    font-style: italic;
+    font-size: 7.8pt;
+    line-height: 1.15;
+    text-transform: none;
+    margin-top: 0.4mm;
+}
+
+.datos-cabezal-der {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    gap: 1mm;
+}
+
+.bloque-titulos {
+    clear: both;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 2mm;
+    margin-bottom: 4mm;
+}
+
+.bloque-autoria {
+    clear: both;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 4mm;
+}
+/* === BLOQUE CABEZAL 2 COLUMNAS + TITULOS + AUTORIA (FIN) === */
+
+/* === LAYOUT AISLADO: EDITORIAL E INTRODUCCION DOSSIER === */
+.portada-articulo.layout-editorial-intro {
+    margin-bottom: 3.5mm;
+    padding-bottom: 2mm;
+}
+.portada-articulo.layout-editorial-intro .bloque-autoria {
+    margin-bottom: 1.5mm;
+}
