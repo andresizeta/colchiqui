@@ -1,3 +1,4 @@
+﻿import shutil
 from pathlib import Path
 import subprocess
 
@@ -34,26 +35,52 @@ def convertir_a_pdfa_2b(pdf_entrada: Path, pdf_salida: Path | None = None) -> Pa
     destino = Path(pdf_salida) if pdf_salida else origen.with_name(f"{origen.stem}_pdfa.pdf")
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = destino.with_name(f".{destino.name}.tmp")
+    log_path = destino.with_name(f".{destino.name}.gs.log")
+
+    gs_exe = (
+        shutil.which("gswin64c")
+        or shutil.which("gswin64c.exe")
+        or shutil.which("gs")
+        or r"C:\Program Files\gs\gs10.08.0\bin\gswin64c.exe"
+    )
 
     cmd = [
-        "gs",
+        gs_exe,
+        "-dQUIET",
         "-dPDFA=2",
         "-dNOOUTERSAVE",
         "-sProcessColorModel=DeviceRGB",
         "-sDEVICE=pdfwrite",
         "-dPDFACompatibilityPolicy=1",
-        f"-sOutputFile={tmp}",
+        "-o",
+        str(tmp),
         str(origen),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+
+    try:
+        with open(log_path, "w", encoding="utf-8", errors="replace") as log_file:
+            proc = subprocess.run(
+                cmd,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+                timeout=120,
+            )
+    except subprocess.TimeoutExpired as exc:
+        tmp.unlink(missing_ok=True)
+        log_path.unlink(missing_ok=True)
+        raise TimeoutError(f"Ghostscript excedió el tiempo límite al convertir {origen.name}") from exc
+
+    err = ""
+    if log_path.is_file():
+        err = log_path.read_text(encoding="utf-8", errors="replace").strip()
+        log_path.unlink(missing_ok=True)
+
     if proc.returncode != 0 or not tmp.is_file() or tmp.stat().st_size == 0:
         tmp.unlink(missing_ok=True)
-        err = (proc.stderr or proc.stdout or "").strip()
         raise RuntimeError(f"Error en Ghostscript (código {proc.returncode}): {err}")
 
     tmp.replace(destino)
     return destino
-
 
 def generar_pdfa_articulo(carpeta_articulo: Path, art_id: str | None = None) -> Path:
     pdf_base = buscar_pdf_articulo(carpeta_articulo, art_id=art_id)
@@ -71,3 +98,4 @@ def ejecutar_pipeline_articulo(
     res = compilar_articulo(carpeta_articulo, art_id, **kwargs)
     pdf_a = generar_pdfa_articulo(carpeta_articulo, art_id=art_id) if generar_pdfa else None
     return {"compilacion": res, "pdf_a": pdf_a}
+
