@@ -1545,6 +1545,49 @@ def pagina_principal():
                     ui.label("Registro de compilación en vivo").style("color: #777777;").classes("text-xs font-bold uppercase tracking-wider mb-1")
                     consola_log = ui.log(max_lines=150).style("background-color: #000000; border: 1px solid #333333;").classes("w-full h-40 text-emerald-400 font-mono text-xs p-3 rounded-xl")
 
+                    async def generar_pdf_a_2b_desde_gui():
+                        ruta_pdf_base = buscar_archivo_salida(carpeta, "pdf")
+                        if not ruta_pdf_base or not ruta_pdf_base.exists():
+                            ui.notify("Primero generá el PDF común compilando el artículo.", type="warning")
+                            consola_log.push("[!] PDF/A-2b omitido: no se encontró el PDF común en salida/.")
+                            return
+
+                        btn_pdfa.disable()
+                        consola_log.push(f"▶ Generando PDF/A-2b desde {ruta_pdf_base.name} (conservando PDF común intacto)...")
+                        one_liner = (
+                            f"from pathlib import Path; "
+                            f"from pdfa_rma import convertir_a_pdfa_2b as generar_pdf_a_2b; "
+                            f"salida = generar_pdf_a_2b(Path({repr(str(ruta_pdf_base))})); "
+                            f"print(f'✅ PDF/A-2b generado: {{salida.name}}')"
+                        )
+                        proc_pdfa = await asyncio.create_subprocess_exec(
+                            sys.executable, "-u", "-c", one_liner,
+                            cwd=str(RAIZ),
+                            env=_env_utf8(),
+                            stdout=asyncio.subprocess.PIPE,
+                            stderr=asyncio.subprocess.STDOUT,
+                        )
+                        while True:
+                            ln = await proc_pdfa.stdout.readline()
+                            if not ln:
+                                break
+                            consola_log.push(ln.decode("utf-8", errors="replace").rstrip())
+                        await proc_pdfa.wait()
+                        btn_pdfa.enable()
+                        if proc_pdfa.returncode == 0:
+                            ui.notify("PDF/A-2b generado junto al PDF común.", type="positive")
+                            actualizar_botones_salida(carpeta, contenedor_salidas)
+                        else:
+                            ui.notify("No se pudo generar PDF/A-2b; el PDF común sigue intacto.", type="negative")
+
+                    with ui.row().classes("w-full items-center justify-between mt-2 mb-1"):
+                        ui.label("Archivo de preservación (opcional)").style("color: #777777;").classes("text-xs font-bold uppercase tracking-wider")
+                        btn_pdfa = ui.button(
+                            "Generar PDF/A-2b",
+                            icon="picture_as_pdf",
+                            on_click=generar_pdf_a_2b_desde_gui,
+                        ).props("outline dense")
+
                     ui.label("Vista Previa Web OJS (HTML)").style("color: #777777;").classes("text-xs font-bold uppercase tracking-wider mt-4 mb-1")
                     contenedor_iframe = ui.column().classes("w-full")
                     cargar_iframe_previa(carpeta, contenedor_iframe)
