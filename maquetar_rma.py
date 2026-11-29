@@ -307,28 +307,6 @@ def normalizar_orcid(valor: str) -> tuple[str, str]:
 
 
 def normalizar_rors(valor: str) -> list[tuple[str, str]]:
-    """Devuelve lista de tuplas (id_ror, url_ror) normalizadas (soporta múltiples ROR separados por coma/espacio)."""
-    raw = str(valor or "").strip()
-    if not raw:
-        return []
-    encontrados: list[tuple[str, str]] = []
-    vistos: set[str] = set()
-    for m in re.finditer(r"(?:https?://(?:www\.)?ror\.org/)?(0[a-z0-9]{6}\d{2})\b", raw, flags=re.I):
-        rid = m.group(1).lower()
-        if rid not in vistos:
-            vistos.add(rid)
-            encontrados.append((rid, f"https://ror.org/{rid}"))
-    if encontrados:
-        return encontrados
-    for trozo in re.split(r"[,;\s]+", raw):
-        limpio = re.sub(r"^https?://(www\.)?ror\.org/", "", trozo.strip(), flags=re.I).strip("/")
-        if limpio and limpio.lower() not in vistos:
-            vistos.add(limpio.lower())
-            encontrados.append((limpio, f"https://ror.org/{limpio}"))
-    return encontrados
-
-
-def normalizar_rors(valor: str) -> list[tuple[str, str]]:
     """Devuelve lista de tuplas (id_ror, url_ror) normalizadas (soporta múltiples ROR)."""
     raw = str(valor or "").strip()
     if not raw:
@@ -3267,12 +3245,12 @@ def compilar_articulo(
         for idx_af, v_af in enumerate(meta_afils, start=1):
             if isinstance(v_af, dict):
                 clave_s = str(v_af.get("clave") or idx_af).strip()
-                rid, _ = normalizar_ror(v_af.get("ror", ""))
-                if rid:
-                    ror_por_clave[clave_s] = rid
+                rids_str = ", ".join(r[0] for r in normalizar_rors(v_af.get("ror", "")))
+                if rids_str:
+                    ror_por_clave[clave_s] = rids_str
                 if idx_af - 1 < len(afiliaciones_est):
-                    if rid:
-                        afiliaciones_est[idx_af - 1]["ror"] = rid
+                    if rids_str:
+                        afiliaciones_est[idx_af - 1]["ror"] = rids_str
                     if v_af.get("texto"):
                         afiliaciones_est[idx_af - 1]["texto"] = str(v_af["texto"]).strip()
 

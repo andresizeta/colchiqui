@@ -20,3 +20,19 @@ articulos/*
 !articulos/.gitkeep
 
 volumen*/
+# Entorno virtual y caché de Python
+venv/
+
+# Configuración local de la GUI y credenciales
+.rma_gui_config.json
+credenciales_sheets.json
+*.xlsx
+*.csv
+
+# Carpetas de artículos en producción y salidas compiladas
+salida_*/
+fasciculo.yaml
+*.py[cod]
+backups_py/
+backups_css/
+*.bak*
