@@ -36,8 +36,11 @@ from nuevo_articulo import (
     _yaml_dump_limpio,
 )
 
+from preliminares_revista import generar_00a
+
+NOMBRE_APP = "COLCHIQUI"
 VERSION_APP = "v1.1.0"
-URL_REPO = "https://github.com/andresizeta/rma-maquetacion"
+URL_REPO = "https://github.com/andresizeta/colchiqui"
 
 RAIZ = Path(__file__).parent.resolve()
 RUTA_LOGO = RAIZ / "assets" / "logo_rma.png"
@@ -48,14 +51,24 @@ RUTA_LOGO_IDACOR = RAIZ / "assets" / "Logo-IDACOR.png"
 if not RUTA_LOGO_IDACOR.exists() and (RAIZ / "Logo-IDACOR.png").exists():
     RUTA_LOGO_IDACOR = RAIZ / "Logo-IDACOR.png"
 
+RUTA_LOGO_COLCHIQUI = RAIZ / "assets" / "colchiqui_logo.jpeg"
+if not RUTA_LOGO_COLCHIQUI.exists() and (RAIZ / "colchiqui_logo.jpeg").exists():
+    RUTA_LOGO_COLCHIQUI = RAIZ / "colchiqui_logo.jpeg"
+
 app.add_static_files('/archivos', str(RAIZ))
 
 
-def imagen_a_data_uri(ruta: Path) -> str:
-    if ruta.exists():
+def imagen_a_data_uri(ruta: Path | None) -> str:
+    if ruta and ruta.exists():
         ext = ruta.suffix.lower().lstrip(".") or "png"
+        if ext in ("svg", "sgv"):
+            mime = "image/svg+xml"
+        elif ext in ("jpg", "jpeg"):
+            mime = "image/jpeg"
+        else:
+            mime = f"image/{ext}"
         b64 = base64.b64encode(ruta.read_bytes()).decode("ascii")
-        return f"data:image/{ext};base64,{b64}"
+        return f"data:{mime};base64,{b64}"
     return ""
 
 
@@ -514,7 +527,7 @@ def _consultar_orcid_query(q: str) -> list[dict]:
     url = f"https://pub.orcid.org/v3.0/expanded-search/?{params}"
     req = urllib.request.Request(
         url,
-        headers={"Accept": "application/json", "User-Agent": "RMA-Editorial-App/1.1.0"},
+        headers={"Accept": "application/json", "User-Agent": f"{NOMBRE_APP}-Editorial-App/{VERSION_APP.lstrip('v')}"},
     )
     with urllib.request.urlopen(req, timeout=15) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -593,7 +606,7 @@ def _consultar_ror_endpoint(param_nombre: str, valor: str) -> list[dict]:
     url = f"https://api.ror.org/v2/organizations?{params}"
     req = urllib.request.Request(
         url,
-        headers={"Accept": "application/json", "User-Agent": "RMA-Editorial-App/1.1.0"},
+        headers={"Accept": "application/json", "User-Agent": f"{NOMBRE_APP}-Editorial-App/{VERSION_APP.lstrip('v')}"},
     )
     with urllib.request.urlopen(req, timeout=15) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -799,8 +812,9 @@ def pagina_principal():
 
     logo_rma_uri = imagen_a_data_uri(RUTA_LOGO)
     logo_idacor_uri = imagen_a_data_uri(RUTA_LOGO_IDACOR)
+    logo_colchiqui_uri = imagen_a_data_uri(RUTA_LOGO_COLCHIQUI)
 
-    # BARRA SUPERIOR INSTITUCIONAL (CONICET / IDACOR / RMA)
+    # BARRA SUPERIOR INSTITUCIONAL (CONICET / IDACOR / RMA / COLCHIQUI)
     with ui.header().classes("conicet-header items-center justify-between text-white px-6 py-2.5 shadow-md"):
         with ui.row().classes("items-center gap-3.5"):
             if logo_rma_uri:
@@ -813,18 +827,33 @@ def pagina_principal():
                     f'<img src="{logo_idacor_uri}" alt="IDACOR" '
                     'style="height: 42px; max-width: 110px; object-fit: contain; background: white; border-radius: 8px; padding: 3px 6px; display: block;">'
                 )
-            with ui.column().classes("gap-0"):
-                with ui.row().classes("items-center gap-2"):
-                    ui.label("Revista del Museo de Antropología").classes("text-lg font-bold tracking-tight leading-tight text-white")
-                    ui.badge(VERSION_APP).style("background-color: #fdc42e; color: #000000;").classes("font-mono font-bold text-[11px] px-2 py-0.5")
-                ui.label("IDACOR (CONICET - UNC) · Maquetación Editorial PDF · HTML OJS · JATS XML").classes("text-xs text-slate-200")
+            if logo_colchiqui_uri:
+                ui.html(
+                    f'<img src="{logo_colchiqui_uri}" alt="{NOMBRE_APP}" '
+                    'style="height: 42px; max-width: 115px; object-fit: contain; background: white; border-radius: 8px; padding: 2px 6px; display: block;">'
+                )
+
+            def _accion_generar_00a():
+                cfg_fasc = yaml.safe_load((RAIZ / "fasciculo.yaml").read_text(encoding="utf-8")) or {}
+                vol = str(cfg_fasc.get("volumen", "19")).strip()
+                num = str(cfg_fasc.get("numero", "3")).strip()
+                yr = str(cfg_fasc.get("anio", "2026")).strip()
+                salida = RAIZ / f"salida_v{vol}n{num}"
+                pdf_00a = generar_00a(raiz=RAIZ, carpeta_salida=salida, volumen=vol, numero=num, anio=yr)
+                ui.notify(f"Generado {pdf_00a.name}", type="positive")
+
+            def _accion_generar_tapa():
+                subprocess.run(["bash", str(RAIZ / "tapa.sh")], check=True, cwd=str(RAIZ))
+                ui.notify("Tapas generadas correctamente", type="positive")
+
+            ui.badge(VERSION_APP).style("background-color: #fdc42e; color: #000000;").classes("font-mono font-bold text-[11px] px-2 py-0.5")
 
         with ui.row().classes("items-center gap-2.5"):
             input_excel = ui.input(value=estado["fuente_planilla"], placeholder="Google Sheets URL, .csv o .xlsx").props("dark dense outlined").classes("w-64 text-xs")
-            ui.button("Vincular Planilla", icon="table_view", on_click=lambda: vincular_excel(input_excel.value))\
-                .props("outline color=white no-caps size=sm").classes("px-3 font-medium")
-            ui.button("Cierre de Número", icon="library_books", on_click=lambda: abrir_cierre_fasciculo())\
-                .props("unelevated no-caps").classes("btn-conicet-amarillo px-4 shadow-sm")
+            ui.button("Vincular Planilla", icon="table_view", on_click=lambda: vincular_excel(input_excel.value))                .props("outline color=white no-caps size=sm").classes("px-3 font-medium")
+            ui.button("Portada/Contra (00a)", icon="menu_book", on_click=_accion_generar_00a)                .props("outline color=white no-caps size=sm").classes("px-3 font-medium")
+            ui.button("Generar Tapas", icon="auto_stories", on_click=_accion_generar_tapa)                .props("outline color=white no-caps size=sm").classes("px-3 font-medium")
+            ui.button("Cierre de Número", icon="library_books", on_click=lambda: abrir_cierre_fasciculo())                .props("unelevated no-caps").classes("btn-conicet-amarillo px-4 shadow-sm")
 
     # CONTENEDOR PRINCIPAL
     with ui.row().classes("w-full max-w-[1620px] mx-auto no-wrap p-5 gap-5 items-start"):
@@ -832,14 +861,11 @@ def pagina_principal():
         with ui.element("div").classes("w-[345px] shrink-0 rma-card p-4"):
             with ui.row().classes("w-full items-center justify-between mb-2"):
                 ui.label("Artículos en Mesa de Trabajo").style("color: #000000;").classes("text-xs font-bold uppercase tracking-wide")
-                ui.button(icon="refresh", on_click=lambda: refrescar_lista())\
-                    .props("flat round dense size=sm color=primary").tooltip("Actualizar lista")
+                ui.button(icon="refresh", on_click=lambda: refrescar_lista())                    .props("flat round dense size=sm color=primary").tooltip("Actualizar lista")
 
             resumen_sidebar = ui.row().classes("w-full gap-2 mb-3")
 
-            input_buscar = ui.input(placeholder="Filtrar por carpeta o ID...")\
-                .props("dense outlined clearable")\
-                .classes("w-full mb-3 text-xs")
+            input_buscar = ui.input(placeholder="Filtrar por carpeta o ID...")                .props("dense outlined clearable")                .classes("w-full mb-3 text-xs")
             input_buscar.on_value_change(lambda e: aplicar_filtro(e.value or ""))
 
             with ui.scroll_area().classes("w-full h-[calc(100vh-295px)] pr-1"):
@@ -873,12 +899,9 @@ def pagina_principal():
                         es_activa = estado["carpeta_actual"] == carp
 
                         clase_item = "rma-item-activo" if es_activa else "rma-item-normal"
-                        with ui.item(on_click=lambda c=carp: abrir_carpeta(c))\
-                                .classes(f"cursor-pointer hover:bg-slate-50 rounded-r transition-colors py-2 px-2.5 {clase_item}"):
+                        with ui.item(on_click=lambda c=carp: abrir_carpeta(c))                                .classes(f"cursor-pointer hover:bg-slate-50 rounded-r transition-colors py-2 px-2.5 {clase_item}"):
                             with ui.item_section().style("text-align: left !important; align-items: flex-start;"):
-                                ui.label(carp.name)\
-                                    .style("text-align: left !important; color: #000000;")\
-                                    .classes("text-xs font-semibold w-full leading-snug")
+                                ui.label(carp.name)                                    .style("text-align: left !important; color: #000000;")                                    .classes("text-xs font-semibold w-full leading-snug")
                                 with ui.row().classes("items-center gap-1.5 mt-1"):
                                     if id_det != carp.name:
                                         ui.label(f"OJS #{id_det}").style("color: #777777;").classes("text-[11px] font-mono font-medium")
@@ -911,6 +934,11 @@ def pagina_principal():
                                 f'<img src="{logo_idacor_uri}" alt="IDACOR" '
                                 'style="height: 68px; max-width: 180px; object-fit: contain;">'
                             )
+                        if logo_colchiqui_uri:
+                            ui.html(
+                                f'<img src="{logo_colchiqui_uri}" alt="{NOMBRE_APP}" '
+                                'style="height: 72px; max-width: 180px; object-fit: contain;">'
+                            )
 
                     with ui.row().classes("items-center gap-2"):
                         ui.label("Mesa de Trabajo Editorial — RMA").style("color: #000000;").classes("text-2xl font-bold")
@@ -932,19 +960,15 @@ def pagina_principal():
                             ui.label(str(len(todas) - cant_ok)).style("color: #000000;").classes("text-2xl font-bold")
                             ui.label("Pendientes").style("color: #777777;").classes("text-xs font-medium")
 
-                    ui.button("Ir a Cierre de Número", icon="library_books", on_click=lambda: abrir_cierre_fasciculo())\
-                        .props("unelevated no-caps").classes("btn-conicet-amarillo mt-3 px-6 py-2 shadow-sm")
+                    ui.button("Ir a Cierre de Número", icon="library_books", on_click=lambda: abrir_cierre_fasciculo())                        .props("unelevated no-caps").classes("btn-conicet-amarillo mt-3 px-6 py-2 shadow-sm")
 
                     ui.separator().classes("my-4 max-w-2xl")
                     with ui.column().classes("items-center gap-1 text-center"):
-                        ui.label("Instituto de Antropología de Córdoba (IDACOR, CONICET - UNC)")\
-                            .style("color: #000000;").classes("text-xs font-semibold")
-                        ui.label("Desarrollo: Andrés Izeta y Bernarda Conte")\
-                            .style("color: #777777;").classes("text-xs")
+                        ui.label("Instituto de Antropología de Córdoba (IDACOR, CONICET - UNC)")                            .style("color: #000000;").classes("text-xs font-semibold")
+                        ui.label("Desarrollo: Andrés Izeta y Bernarda Conte")                            .style("color: #777777;").classes("text-xs")
                         with ui.row().classes("items-center gap-1.5 mt-1"):
                             ui.icon("code", size="xs").style("color: #0c99d6;")
-                            ui.link(f"Código fuente y descargas ({VERSION_APP}): {URL_REPO}", URL_REPO, new_tab=True)\
-                                .style("color: #0c99d6;").classes("text-xs font-medium underline")
+                            ui.link(f"{NOMBRE_APP} ({VERSION_APP}) — Código fuente y descargas: {URL_REPO}", URL_REPO, new_tab=True)                                .style("color: #0c99d6;").classes("text-xs font-medium underline")
 
         mostrar_bienvenida()
 
@@ -954,12 +978,12 @@ def pagina_principal():
             with ui.row().classes("items-center gap-2"):
                 if logo_idacor_uri:
                     ui.html(f'<img src="{logo_idacor_uri}" alt="IDACOR" style="height: 22px; object-fit: contain;">')
-                ui.label("Instituto de Antropología de Córdoba (IDACOR, CONICET - UNC) · Desarrollo: Andrés Izeta y Bernarda Conte")\
-                    .style("color: #000000;").classes("font-medium")
-            with ui.row().classes("items-center gap-3"):
+                ui.label("Instituto de Antropología de Córdoba (IDACOR, CONICET - UNC) · Desarrollo: Andrés Izeta y Bernarda Conte")                    .style("color: #000000;").classes("font-medium")
+            with ui.row().classes("items-center gap-2.5"):
+                if logo_colchiqui_uri:
+                    ui.html(f'<img src="{logo_colchiqui_uri}" alt="{NOMBRE_APP}" style="height: 26px; object-fit: contain;">')
                 ui.badge(VERSION_APP).style("background-color: #fdc42e; color: #000000;").classes("font-mono font-bold text-[11px]")
-                ui.link("GitHub · Descargar última versión", URL_REPO, new_tab=True)\
-                    .style("color: #0c99d6;").classes("font-semibold underline")
+                ui.link("GitHub · Descargar última versión", URL_REPO, new_tab=True)                    .style("color: #0c99d6;").classes("font-semibold underline")
 
     def vincular_excel(fuente: str):
         fuente = fuente.strip()
@@ -1059,8 +1083,7 @@ def pagina_principal():
                 contenedor_filas.clear()
                 with contenedor_filas:
                     if not articulos_lista:
-                        ui.label("No hay artículos cargados. Usá 'Detectar carpetas del Vol/Nro' o '+ Agregar fila'.")\
-                            .style("color: #777777;").classes("text-sm italic py-3 px-4 bg-slate-50 rounded-lg border border-dashed border-slate-300 w-full")
+                        ui.label("No hay artículos cargados. Usá 'Detectar carpetas del Vol/Nro' o '+ Agregar fila'.")                            .style("color: #777777;").classes("text-sm italic py-3 px-4 bg-slate-50 rounded-lg border border-dashed border-slate-300 w-full")
                         return
 
                     for idx, art in enumerate(articulos_lista):
@@ -1719,5 +1742,5 @@ def pagina_principal():
                 ).props("outline color=primary no-caps")
 
 
-favicon_path = str(RUTA_LOGO) if RUTA_LOGO.exists() else None
-ui.run(title=f"Maquetador Editorial RMA {VERSION_APP}", port=8080, reload=False, favicon=favicon_path)
+favicon_path = str(RUTA_LOGO_COLCHIQUI) if RUTA_LOGO_COLCHIQUI.exists() else (str(RUTA_LOGO) if RUTA_LOGO.exists() else None)
+ui.run(title=f"{NOMBRE_APP} {VERSION_APP} · Maquetador Editorial RMA", port=8080, reload=False, favicon=favicon_path)
