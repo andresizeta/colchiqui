@@ -1122,28 +1122,36 @@ def pagina_principal():
             if btn:
                 btn.enable()
 
-    def abrir_carpeta(carpeta: Path):
+    async def abrir_carpeta(carpeta: Path):
         if estado["modo_trabajo"] == "drive":
+            if not estado["drive_articulos_map"] and estado["drive_folder_url"]:
+                await asyncio.to_thread(sincronizar_indice_drive, estado["drive_folder_url"], None, None)
             meta_drive = estado["drive_articulos_map"].get(carpeta.name)
             if meta_drive:
+                notif = ui.notification(f"Descargando '{carpeta.name}' desde Google Drive...", spinner=True, timeout=None)
                 try:
                     cli = _obtener_drive_client()
-                    ok_lock, info_lock = cli.adquirir_lock(meta_drive["id"], forzar=False)
-                    if not ok_lock and info_lock:
+                    res_sync = await asyncio.to_thread(
+                        cli.sincronizar_articulo_bajada,
+                        meta_drive["id"],
+                        carpeta,
+                    )
+                    desc = res_sync.get("descargados", 0)
+                    omit = res_sync.get("omitidos", 0)
+                    if desc > 0:
                         ui.notify(
-                            f"Aviso: '{carpeta.name}' está siendo editado en {info_lock.get('host', 'otro equipo')} "
-                            f"por {info_lock.get('user', 'otro usuario')}. Se abre en modo lectura/local.",
-                            type="warning",
-                            timeout=6000,
+                            f"Drive actualizado: {desc} archivo(s) nuevo(s)/modificado(s) en {carpeta.name}",
+                            type="positive",
                         )
-                    res_sync = cli.sincronizar_articulo_bajada(meta_drive["id"], carpeta)
-                    if res_sync["descargados"] > 0:
+                    else:
                         ui.notify(
-                            f"Drive: {res_sync['descargados']} archivo(s) actualizado(s) en {carpeta.name}",
+                            f"Drive al día ({omit} archivo(s) ya sincronizados)",
                             type="info",
                         )
                 except Exception as exc:
-                    ui.notify(f"No se pudo sincronizar '{carpeta.name}' desde Drive: {exc}", type="negative")
+                    ui.notify(f"Error descargando '{carpeta.name}' desde Drive: {exc}", type="negative")
+                finally:
+                    notif.dismiss()
 
         estado["carpeta_actual"] = carpeta
         refrescar_lista()
@@ -1843,25 +1851,9 @@ def pagina_principal():
         spinner.classes(add="hidden")
 
         if proceso.returncode == 0:
-            ui.notify("¡Maquetas generadas en salida/!", type="positive")
             if estado["modo_trabajo"] == "drive":
-                meta_drive = estado["drive_articulos_map"].get(carpeta.name)
-                if meta_drive:
-                    consola_log.push("☁ Subiendo salida/ y YAML actualizados a Google Drive...")
-                    try:
-                        cli = _obtener_drive_client()
-                        cant_subidos = await asyncio.to_thread(
-                            cli.subir_salida_articulo,
-                            meta_drive["id"],
-                            carpeta,
-                            lambda msg: consola_log.push(msg),
-                        )
-                        await asyncio.to_thread(cli.liberar_lock, meta_drive["id"])
-                        consola_log.push(f"✔ {cant_subidos} archivo(s) sincronizados en Google Drive.")
-                        ui.notify(f"¡Maquetas subidas a Google Drive ({cant_subidos} archivos)!", type="positive")
-                    except Exception as exc_up:
-                        consola_log.push(f"✘ Error subiendo a Drive: {exc_up}")
-                        ui.notify(f"Compilado local OK, pero falló la subida a Drive: {exc_up}", type="warning")
+                consola_log.push(f"✔ Maquetas generadas localmente en: {carpeta / 'salida'}")
+            ui.notify("¡Maquetas generadas en salida/!", type="positive")
         else:
             ui.notify("Error en compilación. Revisá el registro.", type="negative")
 
