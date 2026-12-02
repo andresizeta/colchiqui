@@ -128,33 +128,11 @@ class DriveClient:
         except Exception:
             return None
 
-    def adquirir_lock(self, folder_id: str, forzar: bool = False) -> tuple[bool, dict | None]:
-        existente = self.leer_lock(folder_id)
-        equipo_actual = socket.gethostname()
-        if existente and existente.get("host") != equipo_actual and not forzar:
-            return False, existente
-        if existente and "file_id" in existente:
-            self.borrar_archivo(existente["file_id"])
+    def adquirir_lock(self, folder_id: str, forzar: bool = False):
+        return True, None
 
-        payload = {
-            "host": equipo_actual,
-            "user": os.environ.get("USER") or os.environ.get("USERNAME") or "editor",
-            "timestamp": time.time(),
-            "fecha_iso": datetime.now(timezone.utc).isoformat(),
-        }
-        self.subir_bytes(
-            folder_id,
-            LOCK_FILENAME,
-            json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            "application/json",
-        )
-        return True, payload
-
-    def liberar_lock(self, folder_id: str) -> None:
-        hijos = self.listar_hijos(folder_id, solo_carpetas=False)
-        for f in hijos:
-            if f["name"] == LOCK_FILENAME:
-                self.borrar_archivo(f["id"])
+    def liberar_lock(self, folder_id: str):
+        return None
 
     def borrar_archivo(self, file_id: str) -> None:
         self.session.delete(
