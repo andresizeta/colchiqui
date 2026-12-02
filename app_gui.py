@@ -37,6 +37,7 @@ from nuevo_articulo import (
 )
 
 from preliminares_revista import generar_00a
+from drive_sync import DriveClient, extraer_folder_id
 
 NOMBRE_APP = "COLCHIQUI"
 VERSION_APP = "v1.1.0"
@@ -84,17 +85,29 @@ def buscar_archivo_salida(carpeta: Path, extension: str) -> Path | None:
     return None
 
 
+RAIZ_DRIVE_CACHE = RAIZ / "drive_cache"
+
+
+def _listar_carpetas_en_base(base: Path, estricta: bool = True) -> list[Path]:
+    if not base.exists() or not base.is_dir():
+        return []
+    res = []
+    for d in base.iterdir():
+        if not d.is_dir() or d.name.startswith((".", "_")):
+            continue
+        if d.name in ("venv", ".venv", "assets", "templates", "drive_cache"):
+            continue
+        if estricta:
+            if not (list(d.glob("*_manuscrito.docx")) or d.name.startswith("volumen") or list(d.glob("*_metadatos.yaml"))):
+                continue
+        res.append(d)
+    return sorted(res, key=lambda p: p.name.lower())
+
+
 def obtener_carpetas_articulos() -> list[Path]:
-    return sorted(
-        [
-            d for d in RAIZ.iterdir()
-            if d.is_dir()
-            and not d.name.startswith((".", "_"))
-            and d.name not in ("venv", ".venv", "assets", "templates")
-            and (list(d.glob("*_manuscrito.docx")) or d.name.startswith("volumen") or list(d.glob("*_metadatos.yaml")))
-        ],
-        key=lambda p: p.name.lower(),
-    )
+    if globals().get("estado", {}).get("modo_trabajo") == "drive":
+        return _listar_carpetas_en_base(RAIZ_DRIVE_CACHE, estricta=False)
+    return _listar_carpetas_en_base(RAIZ, estricta=True)
 
 
 def precargar_datos_articulo(carpeta: Path, ruta_excel: str = "") -> dict:
@@ -259,21 +272,32 @@ RUTA_CONFIG_GUI = RAIZ / ".rma_gui_config.json"
 RUTA_CREDENCIALES_GS = RAIZ / "credenciales_sheets.json"
 
 
-def _guardar_ultima_planilla(fuente: str):
+def _leer_config_gui() -> dict:
+    if RUTA_CONFIG_GUI.exists():
+        try:
+            data = json.loads(RUTA_CONFIG_GUI.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def _guardar_config_gui(**cambios):
     try:
-        RUTA_CONFIG_GUI.write_text(json.dumps({"fuente_planilla": fuente}, ensure_ascii=False, indent=2), encoding="utf-8")
+        data = _leer_config_gui()
+        data.update(cambios)
+        RUTA_CONFIG_GUI.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
         pass
 
 
+def _guardar_ultima_planilla(fuente: str):
+    _guardar_config_gui(fuente_planilla=fuente)
+
+
 def _leer_ultima_planilla() -> str:
-    if RUTA_CONFIG_GUI.exists():
-        try:
-            data = json.loads(RUTA_CONFIG_GUI.read_text(encoding="utf-8"))
-            return str(data.get("fuente_planilla", "")).strip()
-        except Exception:
-            pass
-    return ""
+    return str(_leer_config_gui().get("fuente_planilla", "")).strip()
 
 
 def _normalizar_fecha_excel(valor) -> str:
@@ -761,7 +785,20 @@ def detectar_articulos_para_fasciculo(vol_filtro: str = "", num_filtro: str = ""
     return encontrados
 
 
-estado = {"carpeta_actual": None, "fuente_planilla": _leer_ultima_planilla(), "filas_planilla_cache": [], "filtro_texto": ""}
+_cfg_init = _leer_config_gui()
+estado = {
+    "carpeta_actual": None,
+    "fuente_planilla": str(_cfg_init.get("fuente_planilla", "")).strip(),
+    "filas_planilla_cache": [],
+    "filtro_texto": "",
+    "modo_trabajo": str(_cfg_init.get("modo_trabajo", "local")).strip() or "local",
+    "drive_folder_url": str(_cfg_init.get("drive_folder_url", "")).strip(),
+    "drive_articulos_map": {},
+}
+
+
+def _obtener_drive_client() -> DriveClient:
+    return DriveClient(RUTA_CREDENCIALES_GS)
 
 
 @ui.page("/")
@@ -860,8 +897,54 @@ def pagina_principal():
         # COLUMNA IZQUIERDA: Explorador de artículos
         with ui.element("div").classes("w-[345px] shrink-0 rma-card p-4"):
             with ui.row().classes("w-full items-center justify-between mb-2"):
+                ui.label("Fuente de Artículos").style("color: #000000;").classes("text-xs font-bold uppercase tracking-wide")
+                toggle_modo = ui.toggle(
+                    {"local": "Local", "drive": "Google Drive"},
+                    value=estado["modo_trabajo"],
+                ).props("dense unelevated no-caps size=sm toggle-color=primary").classes("text-xs")
+
+            caja_drive = ui.column().classes("w-full gap-1.5 mb-2.5 p-2 rounded-lg bg-sky-50 border border-sky-200")
+            if estado["modo_trabajo"] != "drive":
+                caja_drive.set_visibility(False)
+
+            with caja_drive:
+                input_drive_url = ui.input(
+                    value=estado["drive_folder_url"],
+                    placeholder="URL o ID de carpeta madre en Drive...",
+                ).props("dense outlined bg-color=white").classes("w-full text-xs")
+                lbl_estado_drive = ui.label(
+                    "Conectado a Google Drive" if estado["drive_folder_url"] else "Pegá el link de la carpeta del número"
+                ).style("color: #063954;").classes("text-[11px] leading-tight")
+                with ui.row().classes("w-full gap-1.5"):
+                    btn_sync_drive = ui.button(
+                        "Sincronizar carpetas",
+                        icon="cloud_sync",
+                        on_click=lambda: sincronizar_indice_drive(input_drive_url.value, lbl_estado_drive, btn_sync_drive),
+                    ).props("unelevated color=primary no-caps size=sm").classes("flex-1 text-xs font-medium")
+
+            def cambiar_modo_trabajo(nuevo_modo: str):
+                estado["modo_trabajo"] = nuevo_modo
+                estado["carpeta_actual"] = None
+                _guardar_config_gui(modo_trabajo=nuevo_modo)
+                caja_drive.set_visibility(nuevo_modo == "drive")
+                if nuevo_modo == "drive" and estado["drive_folder_url"] and not estado["drive_articulos_map"]:
+                    sincronizar_indice_drive(estado["drive_folder_url"], lbl_estado_drive, btn_sync_drive)
+                else:
+                    refrescar_lista()
+                    mostrar_bienvenida()
+
+            toggle_modo.on_value_change(lambda e: cambiar_modo_trabajo(e.value))
+
+            with ui.row().classes("w-full items-center justify-between mb-2"):
                 ui.label("Artículos en Mesa de Trabajo").style("color: #000000;").classes("text-xs font-bold uppercase tracking-wide")
-                ui.button(icon="refresh", on_click=lambda: refrescar_lista())                    .props("flat round dense size=sm color=primary").tooltip("Actualizar lista")
+                ui.button(
+                    icon="refresh",
+                    on_click=lambda: (
+                        sincronizar_indice_drive(input_drive_url.value, lbl_estado_drive, btn_sync_drive)
+                        if estado["modo_trabajo"] == "drive"
+                        else refrescar_lista()
+                    ),
+                ).props("flat round dense size=sm color=primary").tooltip("Actualizar lista")
 
             resumen_sidebar = ui.row().classes("w-full gap-2 mb-3")
 
@@ -1001,7 +1084,67 @@ def pagina_principal():
         except Exception as exc:
             ui.notify(f"No se pudo leer la planilla: {exc}", type="negative")
 
+    def sincronizar_indice_drive(url_o_id: str, lbl_status=None, btn=None):
+        url_limpia = (url_o_id or "").strip()
+        if not url_limpia:
+            ui.notify("Pegá la URL o ID de la carpeta raíz de Google Drive", type="warning")
+            return
+        if btn:
+            btn.disable()
+        try:
+            fid = extraer_folder_id(url_limpia)
+            cli = _obtener_drive_client()
+            info = cli.verificar_acceso_carpeta(fid)
+            arts = cli.listar_articulos_drive(fid)
+
+            RAIZ_DRIVE_CACHE.mkdir(parents=True, exist_ok=True)
+            nuevo_mapa = {}
+            for a in arts:
+                nombre = a["name"]
+                nuevo_mapa[nombre] = a
+                (RAIZ_DRIVE_CACHE / nombre).mkdir(parents=True, exist_ok=True)
+
+            estado["drive_folder_url"] = url_limpia
+            estado["drive_articulos_map"] = nuevo_mapa
+            _guardar_config_gui(drive_folder_url=url_limpia, modo_trabajo="drive")
+
+            if lbl_status:
+                lbl_status.set_text(f"Drive: {info['name']} ({len(arts)} carpetas)")
+            ui.notify(f"Carpeta '{info['name']}' sincronizada ({len(arts)} artículos)", type="positive")
+            refrescar_lista()
+            if not estado["carpeta_actual"]:
+                mostrar_bienvenida()
+        except Exception as exc:
+            if lbl_status:
+                lbl_status.set_text(f"Error: {exc}")
+            ui.notify(f"Error conectando con Google Drive: {exc}", type="negative")
+        finally:
+            if btn:
+                btn.enable()
+
     def abrir_carpeta(carpeta: Path):
+        if estado["modo_trabajo"] == "drive":
+            meta_drive = estado["drive_articulos_map"].get(carpeta.name)
+            if meta_drive:
+                try:
+                    cli = _obtener_drive_client()
+                    ok_lock, info_lock = cli.adquirir_lock(meta_drive["id"], forzar=False)
+                    if not ok_lock and info_lock:
+                        ui.notify(
+                            f"Aviso: '{carpeta.name}' está siendo editado en {info_lock.get('host', 'otro equipo')} "
+                            f"por {info_lock.get('user', 'otro usuario')}. Se abre en modo lectura/local.",
+                            type="warning",
+                            timeout=6000,
+                        )
+                    res_sync = cli.sincronizar_articulo_bajada(meta_drive["id"], carpeta)
+                    if res_sync["descargados"] > 0:
+                        ui.notify(
+                            f"Drive: {res_sync['descargados']} archivo(s) actualizado(s) en {carpeta.name}",
+                            type="info",
+                        )
+                except Exception as exc:
+                    ui.notify(f"No se pudo sincronizar '{carpeta.name}' desde Drive: {exc}", type="negative")
+
         estado["carpeta_actual"] = carpeta
         refrescar_lista()
         datos_art = precargar_datos_articulo(carpeta, estado["fuente_planilla"])
@@ -1701,6 +1844,24 @@ def pagina_principal():
 
         if proceso.returncode == 0:
             ui.notify("¡Maquetas generadas en salida/!", type="positive")
+            if estado["modo_trabajo"] == "drive":
+                meta_drive = estado["drive_articulos_map"].get(carpeta.name)
+                if meta_drive:
+                    consola_log.push("☁ Subiendo salida/ y YAML actualizados a Google Drive...")
+                    try:
+                        cli = _obtener_drive_client()
+                        cant_subidos = await asyncio.to_thread(
+                            cli.subir_salida_articulo,
+                            meta_drive["id"],
+                            carpeta,
+                            lambda msg: consola_log.push(msg),
+                        )
+                        await asyncio.to_thread(cli.liberar_lock, meta_drive["id"])
+                        consola_log.push(f"✔ {cant_subidos} archivo(s) sincronizados en Google Drive.")
+                        ui.notify(f"¡Maquetas subidas a Google Drive ({cant_subidos} archivos)!", type="positive")
+                    except Exception as exc_up:
+                        consola_log.push(f"✘ Error subiendo a Drive: {exc_up}")
+                        ui.notify(f"Compilado local OK, pero falló la subida a Drive: {exc_up}", type="warning")
         else:
             ui.notify("Error en compilación. Revisá el registro.", type="negative")
 
