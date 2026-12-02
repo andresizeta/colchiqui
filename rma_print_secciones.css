@@ -1,32 +1,41 @@
 /* ==========================================================================
    RMA - Perfil moderno a 1 columna con identidad cromática por sección
-   Uso: --formato secciones  |  formato: secciones (en metadatos/revista.yaml)
-   Paleta unificada WCAG AA/AAA sincronizada con CSS_OJS_MAESTRA (data-seccion)
+   Uso: --formato moderno / --formato secciones
+   Paleta unificada WCAG AA/AAA sincronizada con rma_ojs.css (data-seccion)
    ========================================================================== */
 
 :root {
-    /* Capa 1: Base editorial compartida en toda la revista */
     --rma-bg: #FAF9F6;
     --rma-surface: #F2EFE9;
     --rma-text: #21201E;
     --rma-text-muted: #59554E;
     --rma-border: #D8D2C7;
 
-    /* Capa 2: Valores por defecto (Antropología Social) */
+    /* Valores por defecto (Antropología Social) */
     --rma-primary: #264966;
     --rma-primary-soft: #92ABC0;
     --rma-accent: #8A4F19;
     --rma-highlight: #DFE8F2;
+
+    --sec-accent: #264966;
+    --sec-accent-soft: #92ABC0;
+    --sec-tint: #F2EFE9;
+    --sec-tint-alt: #FAF9F6;
+    --sec-tint-strong: #DFE8F2;
+    --sec-border: #D8D2C7;
 }
 
-/* --- IDENTIDAD CROMÁTICA POR SECCIÓN (atributo data-seccion en <body>) --- */
+/* --- IDENTIDAD CROMÁTICA POR SECCIÓN (asignación directa para WeasyPrint) --- */
 body[data-seccion="arqueologia"],
 body.perfil-secciones.sec-arqueologia,
 body.perfil-moderno.sec-arqueologia {
-    --rma-primary: #8B3A2B;      /* Terracota */
+    --rma-primary: #8B3A2B;
     --rma-primary-soft: #C99A90;
-    --rma-accent: #1F5E66;       /* Azul pizarra */
-    --rma-highlight: #F4E3D7;    /* Arcilla tenue */
+    --rma-accent: #1F5E66;
+    --rma-highlight: #F4E3D7;
+    --sec-accent: #8B3A2B;
+    --sec-accent-soft: #C99A90;
+    --sec-tint-strong: #F4E3D7;
 }
 
 body[data-seccion="biologica"],
@@ -34,10 +43,13 @@ body.perfil-secciones.sec-biologica,
 body.perfil-moderno.sec-biologica,
 body.perfil-secciones.sec-bioantropologia,
 body.perfil-moderno.sec-bioantropologia {
-    --rma-primary: #234E52;      /* Verde petróleo */
+    --rma-primary: #234E52;
     --rma-primary-soft: #8FB3B6;
-    --rma-accent: #8C4A27;       /* Siena óseo */
-    --rma-highlight: #DCECE9;    /* Agua pálida */
+    --rma-accent: #8C4A27;
+    --rma-highlight: #DCECE9;
+    --sec-accent: #234E52;
+    --sec-accent-soft: #8FB3B6;
+    --sec-tint-strong: #DCECE9;
 }
 
 body[data-seccion="social"],
@@ -45,19 +57,25 @@ body.perfil-secciones.sec-social,
 body.perfil-moderno.sec-social,
 body.perfil-secciones.sec-antropologia-social,
 body.perfil-moderno.sec-antropologia-social {
-    --rma-primary: #264966;      /* Azul índigo */
+    --rma-primary: #264966;
     --rma-primary-soft: #92ABC0;
-    --rma-accent: #8A4F19;       /* Ocre tostado */
-    --rma-highlight: #DFE8F2;    /* Celeste grisáceo */
+    --rma-accent: #8A4F19;
+    --rma-highlight: #DFE8F2;
+    --sec-accent: #264966;
+    --sec-accent-soft: #92ABC0;
+    --sec-tint-strong: #DFE8F2;
 }
 
 body[data-seccion="museologia"],
 body.perfil-secciones.sec-museologia,
 body.perfil-moderno.sec-museologia {
-    --rma-primary: #4B3B5A;      /* Púrpura pizarra */
+    --rma-primary: #4B3B5A;
     --rma-primary-soft: #A89CB4;
-    --rma-accent: #2A5C4E;       /* Salvia oscuro */
-    --rma-highlight: #EAE4F0;    /* Lavanda humo */
+    --rma-accent: #2A5C4E;
+    --rma-highlight: #EAE4F0;
+    --sec-accent: #4B3B5A;
+    --sec-accent-soft: #A89CB4;
+    --sec-tint-strong: #EAE4F0;
 }
 
 body[data-seccion="dossier"],
@@ -66,20 +84,13 @@ body.perfil-secciones.sec-dossier,
 body.perfil-moderno.sec-dossier,
 body.perfil-secciones.sec-dosier,
 body.perfil-moderno.sec-dosier {
-    --rma-primary: #732638;      /* Borravino editorial */
+    --rma-primary: #732638;
     --rma-primary-soft: #BD919B;
-    --rma-accent: #785216;       /* Bronce antiguo */
-    --rma-highlight: #F3E1E5;    /* Rosa antiguo tenue */
-}
-
-/* Mapeo de tokens unificados hacia las variables del layout paginado */
-body.perfil-secciones {
-    --sec-accent: var(--rma-primary);
-    --sec-accent-soft: var(--rma-primary-soft);
-    --sec-tint: var(--rma-surface);
-    --sec-tint-alt: var(--rma-bg);
-    --sec-tint-strong: var(--rma-highlight);
-    --sec-border: var(--rma-border);
+    --rma-accent: #785216;
+    --rma-highlight: #F3E1E5;
+    --sec-accent: #732638;
+    --sec-accent-soft: #BD919B;
+    --sec-tint-strong: #F3E1E5;
 }
 
 /* --- CONFIGURACIÓN DE PÁGINA --- */

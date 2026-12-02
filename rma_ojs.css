@@ -11,6 +11,61 @@
     --rma-bg: #ffffff;
 }
 
+
+/* --- IDENTIDAD CROMÁTICA POR SECCIÓN (5.ª Etapa · attribute data-seccion en <body>) --- */
+body[data-seccion="arqueologia"],
+body.sec-arqueologia {
+    --rma-primary: #8B3A2B;
+    --rma-accent: #8B3A2B;
+    --rma-slate: #1F5E66;
+    --rma-sand: #F4E3D7;
+    --rma-cool: #EDF4F5;
+    --rma-highlight: #F4E3D7;
+}
+
+body[data-seccion="biologica"],
+body.sec-biologica,
+body.sec-bioantropologia {
+    --rma-primary: #234E52;
+    --rma-accent: #234E52;
+    --rma-slate: #8C4A27;
+    --rma-sand: #DCECE9;
+    --rma-cool: #F5ECE6;
+    --rma-highlight: #DCECE9;
+}
+
+body[data-seccion="social"],
+body.sec-social,
+body.sec-antropologia-social {
+    --rma-primary: #264966;
+    --rma-accent: #264966;
+    --rma-slate: #8A4F19;
+    --rma-sand: #DFE8F2;
+    --rma-cool: #F5EDE4;
+    --rma-highlight: #DFE8F2;
+}
+
+body[data-seccion="museologia"],
+body.sec-museologia {
+    --rma-primary: #4B3B5A;
+    --rma-accent: #4B3B5A;
+    --rma-slate: #2A5C4E;
+    --rma-sand: #EAE4F0;
+    --rma-cool: #E6F0ED;
+    --rma-highlight: #EAE4F0;
+}
+
+body[data-seccion="dossier"],
+body.sec-dossier,
+body.sec-dosier {
+    --rma-primary: #732638;
+    --rma-accent: #732638;
+    --rma-slate: #785216;
+    --rma-sand: #F3E1E5;
+    --rma-cool: #F5EFE4;
+    --rma-highlight: #F3E1E5;
+}
+
 body {
     font-family: "Source Sans 3", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 17px;
