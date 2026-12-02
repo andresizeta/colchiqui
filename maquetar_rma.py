@@ -279,16 +279,40 @@ def determinar_pagina_inicio(meta: dict, pagina_inicio_override: int | None = No
 
 
 def resolver_perfil_formato(formato_override: str | None, meta: dict, rev: dict) -> str:
-    """Determina si se compila con perfil 'tradicional' (2 cols) o 'moderno' (1 col)."""
+    """Determina si se compila con perfil 'tradicional' (2 cols) o 'moderno' (1 col cromático por sección)."""
     cand = (
         formato_override
         or str(meta.get("formato", "")).strip().lower()
         or str(rev.get("formato", "")).strip().lower()
         or "tradicional"
     )
-    if cand in ("moderno", "1col", "1-columna", "nuevo"):
+    if cand in ("moderno", "secciones", "seccion", "colores", "cromatica", "cromática", "moderno-secciones", "1col", "1-columna", "nuevo"):
         return "moderno"
     return "tradicional"
+
+
+def resolver_slugs_seccion(seccion_raw: str) -> tuple[str, str]:
+    """
+    Devuelve (slug_css_print, data_seccion_ojs) a partir del nombre de sección en metadatos.yaml.
+    Ej.: 'Antropología Biológica' -> ('antropologia-biologica', 'biologica')
+    """
+    base = unicodedata.normalize("NFD", str(seccion_raw or "Artículos"))
+    sin_tildes = "".join(c for c in base if unicodedata.category(c) != "Mn").lower()
+    slug_print = re.sub(r"[^a-z0-9]+", "-", sin_tildes).strip("-") or "articulos"
+
+    if "arqueolog" in slug_print:
+        data_sec = "arqueologia"
+    elif "biolog" in slug_print or "bioantropolog" in slug_print:
+        data_sec = "biologica"
+    elif "social" in slug_print or "etnolog" in slug_print:
+        data_sec = "social"
+    elif "museolog" in slug_print or "patrimoni" in slug_print:
+        data_sec = "museologia"
+    elif "dossier" in slug_print or "dosier" in slug_print:
+        data_sec = "dossier"
+    else:
+        data_sec = "social"
+    return slug_print, data_sec
 
 
 def normalizar_orcid(valor: str) -> tuple[str, str]:
@@ -962,9 +986,11 @@ def extraer_notas_al_pie(ruta_docx: Path) -> dict:
                 txt = html.escape(txt)
                 rPr = r.find(f"{W_NS}rPr")
                 if rPr is not None:
-                    if rPr.find(f"{W_NS}i") is not None:
+                    el_i = rPr.find(f"{W_NS}i")
+                    if el_i is not None and el_i.attrib.get(f"{W_NS}val", "true").lower() not in ("false", "0", "off"):
                         txt = f"<em>{txt}</em>"
-                    if rPr.find(f"{W_NS}b") is not None:
+                    el_b = rPr.find(f"{W_NS}b")
+                    if el_b is not None and el_b.attrib.get(f"{W_NS}val", "true").lower() not in ("false", "0", "off"):
                         txt = f"<strong>{txt}</strong>"
                 partes.append(txt)
             texto_fn = _consolidar_tags_inline_html("".join(partes))
@@ -1012,9 +1038,11 @@ def paragraph_a_html(paragraph, notas_docx: dict, notas_usadas: list) -> str:
                         texto = f"<sup>{texto}</sup>"
                     elif val == "subscript":
                         texto = f"<sub>{texto}</sub>"
-                if rPr.find(f"{W_NS}i") is not None:
+                el_i = rPr.find(f"{W_NS}i")
+                if el_i is not None and el_i.attrib.get(f"{W_NS}val", "true").lower() not in ("false", "0", "off"):
                     texto = f"<em>{texto}</em>"
-                if rPr.find(f"{W_NS}b") is not None:
+                el_b = rPr.find(f"{W_NS}b")
+                if el_b is not None and el_b.attrib.get(f"{W_NS}val", "true").lower() not in ("false", "0", "off"):
                     texto = f"<strong>{texto}</strong>"
             partes.append(texto)
 
@@ -2067,9 +2095,19 @@ _EXTRA_PAISES_RMA = {
     "chile": ("Chile", "CL"), "uruguay": ("Uruguay", "UY"), "paraguay": ("Paraguay", "PY"),
     "bolivia": ("Bolivia", "BO"), "peru": ("Perú", "PE"), "ecuador": ("Ecuador", "EC"),
     "colombia": ("Colombia", "CO"), "venezuela": ("Venezuela", "VE"), "mexico": ("México", "MX"),
+    "guatemala": ("Guatemala", "GT"), "ciudad de guatemala": ("Guatemala", "GT"), "guatemala city": ("Guatemala", "GT"),
+    "honduras": ("Honduras", "HN"), "el salvador": ("El Salvador", "SV"),
+    "nicaragua": ("Nicaragua", "NI"), "costa rica": ("Costa Rica", "CR"), "panama": ("Panamá", "PA"),
+    "barbados": ("Barbados", "BB"), "bridgetown": ("Barbados", "BB"),
+    "trinidad y tobago": ("Trinidad y Tobago", "TT"), "trinidad and tobago": ("Trinidad and Tobago", "TT"),
+    "jamaica": ("Jamaica", "JM"), "bahamas": ("Bahamas", "BS"), "belize": ("Belize", "BZ"), "belice": ("Belice", "BZ"),
+    "cuba": ("Cuba", "CU"), "puerto rico": ("Puerto Rico", "PR"), "republica dominicana": ("República Dominicana", "DO"), "dominican republic": ("Dominican Republic", "DO"),
 }
 _EXTRA_PISTAS_RMA = [
     ("MT", "Malta", ("malta", "university of malta", "msida", "valletta", "gozo", "heritage malta", "superintendence of cultural heritage", "birkirkara", "sliema", "mdina")),
+    ("BB", "Barbados", ("barbados", "bridgetown", "cave hill", "st michael", "saint michael", "barbados museum")),
+    ("GT", "Guatemala", ("guatemala", "usac", "universidad de san carlos", "uvg", "universidad del valle de guatemala", "url", "universidad rafael landivar", "idae", "antigua guatemala", "peten")),
+    ("MX", "México", ("mexico", "unam", "inah", "enah", "colmex", "ciesas", "uam", "udg", "buap", "uv", "uady", "ciudad de mexico", "cdmx", "yucatan", "oaxaca", "chiapas", "guadalajara", "monterrey", "puebla", "merida")),
     ("AR", "Argentina", ("conicet", "unc", "uba", "unlp", "unt", "unr", "unsa", "unmdp", "buenos aires", "cordoba", "tucuman", "salta", "mendoza", "santa fe", "la plata", "rosario", "idacor", "inapl")),
     ("US", "United States", ("arizona", "california", "texas", "new york", "new mexico", "colorado", "florida", "massachusetts", "illinois", "washington", "michigan", "pennsylvania", "virginia", "smithsonian", "harvard", "stanford", "berkeley", "ucla", "yale")),
     ("GB", "United Kingdom", ("oxford", "cambridge", "ucl", "london", "edinburgh", "manchester", "bristol", "durham", "sheffield", "york", "british museum")),
@@ -2091,8 +2129,15 @@ def _detectar_pais_afiliacion_ext(texto_af: str, emails=None, ror_id: str = "") 
         if any(f" {pt} " in padded for pt in pistas):
             return iso_c, nom_c
     for em in (emails or []):
-        if str(em).lower().endswith(".mt"):
+        em_l = str(em).lower()
+        if em_l.endswith(".mt"):
             return "MT", "Malta"
+        if em_l.endswith(".bb"):
+            return "BB", "Barbados"
+        if em_l.endswith(".gt"):
+            return "GT", "Guatemala"
+        if em_l.endswith(".mx"):
+            return "MX", "México"
     return "", ""
 
 _detectar_pais_afiliacion = _detectar_pais_afiliacion_ext
@@ -2934,7 +2979,7 @@ def compilar_articulo(
                 meta[k] = v
 
     perfil = resolver_perfil_formato(formato_override, meta, rev)
-    css_origen = dir_script / ("rma_print_tradicional.css" if perfil == "tradicional" else "rma_print_moderno.css")
+    css_origen = dir_script / ("rma_print_tradicional.css" if perfil == "tradicional" else "rma_print_secciones.css")
 
     rec = cargar_config(carpeta / f"{art_id}_recursos", obligatorio=False)
     art = parsear_manuscrito(ruta_manuscrito, meta)
@@ -3382,6 +3427,7 @@ def compilar_articulo(
     doi_raw = str(meta.get("doi", "")).strip() or "https://doi.org/10.31048/xxxxxx"
     doi_href = normalizar_url_doi(doi_raw)
     seccion = str(meta.get("seccion", "Artículos")).strip()
+    slug_seccion, data_seccion_ojs = resolver_slugs_seccion(seccion)
     dossier_nombre = str(meta.get("dossier_nombre") or meta.get("dossier") or "").strip()
     idioma_art = normalizar_codigo_idioma(meta.get("idioma", "")) or detectar_idioma_texto(" ".join(re.sub(r"<[^>]+>", " ", b.get("html", "")) for b in cuerpo_bloques[:8]) or f"{titulo_plano} {art.get('resumen', '')} {art.get('abstract', '')}")
     idioma_local_art = "pt" if (idioma_art == "pt" or art.get("idioma_resumen_local") == "pt") else "es"
@@ -3451,7 +3497,7 @@ def compilar_articulo(
     <meta name="citation_doi" content="{html.escape(doi_href)}">{meta_autores_head_str}
     <link rel="stylesheet" href="{hoja_css}">{style_tag}
 </head>
-<body class="perfil-{perfil}">
+<body data-seccion="{html.escape(data_seccion_ojs)}" class="perfil-{perfil} sec-{html.escape(slug_seccion)}">
     <div class="running-header-left">
         <span class="rh-linea">{html.escape(autor_corto_val)} | {html.escape(cita_revista)}</span>
         <span class="rh-linea">DOI: <a href="{html.escape(doi_href)}">{html.escape(doi_href)}</a></span>

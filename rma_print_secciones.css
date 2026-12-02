@@ -21,7 +21,8 @@
 
 /* --- IDENTIDAD CROMÁTICA POR SECCIÓN (atributo data-seccion en <body>) --- */
 body[data-seccion="arqueologia"],
-body.perfil-secciones.sec-arqueologia {
+body.perfil-secciones.sec-arqueologia,
+body.perfil-moderno.sec-arqueologia {
     --rma-primary: #8B3A2B;      /* Terracota */
     --rma-primary-soft: #C99A90;
     --rma-accent: #1F5E66;       /* Azul pizarra */
@@ -30,7 +31,9 @@ body.perfil-secciones.sec-arqueologia {
 
 body[data-seccion="biologica"],
 body.perfil-secciones.sec-biologica,
-body.perfil-secciones.sec-bioantropologia {
+body.perfil-moderno.sec-biologica,
+body.perfil-secciones.sec-bioantropologia,
+body.perfil-moderno.sec-bioantropologia {
     --rma-primary: #234E52;      /* Verde petróleo */
     --rma-primary-soft: #8FB3B6;
     --rma-accent: #8C4A27;       /* Siena óseo */
@@ -39,7 +42,9 @@ body.perfil-secciones.sec-bioantropologia {
 
 body[data-seccion="social"],
 body.perfil-secciones.sec-social,
-body.perfil-secciones.sec-antropologia-social {
+body.perfil-moderno.sec-social,
+body.perfil-secciones.sec-antropologia-social,
+body.perfil-moderno.sec-antropologia-social {
     --rma-primary: #264966;      /* Azul índigo */
     --rma-primary-soft: #92ABC0;
     --rma-accent: #8A4F19;       /* Ocre tostado */
@@ -47,7 +52,8 @@ body.perfil-secciones.sec-antropologia-social {
 }
 
 body[data-seccion="museologia"],
-body.perfil-secciones.sec-museologia {
+body.perfil-secciones.sec-museologia,
+body.perfil-moderno.sec-museologia {
     --rma-primary: #4B3B5A;      /* Púrpura pizarra */
     --rma-primary-soft: #A89CB4;
     --rma-accent: #2A5C4E;       /* Salvia oscuro */
@@ -57,7 +63,9 @@ body.perfil-secciones.sec-museologia {
 body[data-seccion="dossier"],
 body[data-tipo="dossier"],
 body.perfil-secciones.sec-dossier,
-body.perfil-secciones.sec-dosier {
+body.perfil-moderno.sec-dossier,
+body.perfil-secciones.sec-dosier,
+body.perfil-moderno.sec-dosier {
     --rma-primary: #732638;      /* Borravino editorial */
     --rma-primary-soft: #BD919B;
     --rma-accent: #785216;       /* Bronce antiguo */
