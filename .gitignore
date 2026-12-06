@@ -52,3 +52,4 @@ fasciculo.yaml
 !ejemplo_fasciculo/**
 !ejemplo_ojs/**
 .ejemplo_*/
+extraer.py
