@@ -325,18 +325,28 @@ hr.divisor-portada {
     overflow-wrap: break-word;
 }
 
-.cuerpo-articulo h2 {
+.cuerpo-articulo h2,
+.cuerpo-articulo h3 {
     font-size: 9.5pt;
     line-height: 1.22;
     font-weight: 700;
     text-align: left;
     color: #111111;
-    margin: 3.5mm 0 1.5mm 0;
+    margin: 3.2mm 0 1.5mm 0;
+    margin-break: discard;
+    padding-top: 0;
     break-after: avoid;
     page-break-after: avoid;
     hyphens: none;
 }
-.cuerpo-articulo:not(.cuerpo-articulo-cont) > h2:first-child {
+.cuerpo-articulo h3 {
+    font-size: 8.8pt;
+    font-style: italic;
+}
+.cuerpo-articulo > h2:first-child,
+.cuerpo-articulo > h3:first-child,
+.cuerpo-articulo > div:first-child > h2:first-child,
+.cuerpo-articulo > div:first-child > h3:first-child {
     margin-top: 0;
 }
 
@@ -370,7 +380,7 @@ span.footnote {
     float: footnote;
     font-size: 7.2pt;
     line-height: 1.22;
-    text-align: left;
+    text-align: justify;
     hyphens: none;
 }
 ::footnote-call {
@@ -462,7 +472,11 @@ span.footnote {
     max-height: 185mm;
 }
 .rma-figura.ancho-completo img {
-    max-height: 100mm;
+    width: 170mm !important;
+    max-width: 170mm !important;
+    height: auto !important;
+    max-height: 145mm;
+    object-fit: contain;
 }
 
 .par-figuras-columnas {
@@ -760,4 +774,26 @@ a.cita-bib {
 }
 .portada-articulo.layout-editorial-intro .bloque-autoria {
     margin-bottom: 1.5mm;
+}
+
+/* Imágenes / códigos QR incrustados dentro de celdas de tabla */
+table img.img-celda-tabla {
+    display: block;
+    width: 18mm;
+    max-width: 100%;
+    height: auto;
+    margin: 1mm auto;
+}
+
+/* Subtítulo de bloque interno dentro de una tabla (idéntico a thead th) */
+table tr.fila-subtitulo-tabla th {
+    background-color: #f4f6f8;
+    color: #1f2328;
+    font-weight: 700;
+    text-align: left;
+    padding: 1.5mm 2mm;
+    border-top: 0.7pt solid #444444;
+    border-bottom: 0.6pt solid #999999;
+    break-after: avoid;
+    page-break-after: avoid;
 }

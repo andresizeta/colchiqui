@@ -452,3 +452,23 @@ a.cita-bib {
 .portada-articulo.layout-editorial-intro .bloque-autoria {
     margin-bottom: 1.5mm;
 }
+
+/* Imágenes / códigos QR incrustados dentro de celdas de tabla */
+table img.img-celda-tabla {
+    display: block;
+    width: 96px;
+    max-width: 100%;
+    height: auto;
+    margin: 0.35rem auto;
+}
+
+/* Subtítulo de bloque interno dentro de una tabla (idéntico a thead th) */
+table tr.fila-subtitulo-tabla th {
+    background-color: var(--rma-surface, #F2EFE9);
+    color: var(--rma-text, #21201E);
+    font-weight: 700;
+    text-align: left;
+    padding: 0.5rem 0.65rem;
+    border-top: 2px solid var(--rma-primary, #444444);
+    border-bottom: 1px solid var(--rma-border, #D8D2C7);
+}

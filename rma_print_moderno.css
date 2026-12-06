@@ -416,7 +416,7 @@ span.footnote {
     float: footnote;
     font-size: 7.8pt;
     line-height: 1.26;
-    text-align: left;
+    text-align: justify;
     hyphens: none;
 }
 ::footnote-call {
@@ -745,4 +745,26 @@ a.cita-bib {
 }
 .portada-articulo.layout-editorial-intro .bloque-autoria {
     margin-bottom: 1.5mm;
+}
+
+/* Imágenes / códigos QR incrustados dentro de celdas de tabla */
+table img.img-celda-tabla {
+    display: block;
+    width: 18mm;
+    max-width: 100%;
+    height: auto;
+    margin: 1mm auto;
+}
+
+/* Subtítulo de bloque interno dentro de una tabla (idéntico a thead th) */
+table tr.fila-subtitulo-tabla th {
+    background-color: var(--sec-tint, #F2EFE9);
+    color: #1f2328;
+    font-weight: 700;
+    text-align: left;
+    padding: 1.5mm 2mm;
+    border-top: 0.7pt solid var(--sec-accent, #444444);
+    border-bottom: 0.6pt solid var(--sec-border, #c8c2b8);
+    break-after: avoid;
+    page-break-after: avoid;
 }

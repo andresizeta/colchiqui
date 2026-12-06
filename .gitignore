@@ -1,38 +1,54 @@
-# Entornos y cache de Python
+# Entornos virtuales y caché de Python
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
 
-# Respaldos y temporales
+# Respaldos, logs y temporales de desarrollo
 *.bak
+*.bak*
 *.tmp
+*.log
 *~
+.Rhistory
+backups_py/
+backups_css/
+bloque_nuevo.txt
+funcion_corregida.txt
+return_correcto.txt
 
-# Salidas generadas
+# Configuración local de la GUI y credenciales sensibles
+.rma_gui_config.json
+credenciales_sheets.json
+*service_account*.json
+*credentials*.json
+
+# Salidas compiladas y artefactos generados
 salida/
+salida_*/
+salidas-windows-rma/
 tapa_*.pdf
 tapa_*.png
-trama.svg
+trama*.svg
+compilado_abstracts.txt
+v19n*.pdf
+*.zip
 
-# Carpetas de manuscritos reales (se conserva solo la carpeta base vacia)
+# Carpetas y archivos de artículos reales en producción
 volumen*/
 articulos/*
 !articulos/.gitkeep
-
-volumen*/
-# Entorno virtual y caché de Python
-venv/
-
-# Configuración local de la GUI y credenciales
-.rma_gui_config.json
-credenciales_sheets.json
+fasciculo.yaml
+*_manuscrito.docx
+*_tablas.docx
+*_metadatos.yaml
+*_recursos.yaml
 *.xlsx
 *.csv
 
-# Carpetas de artículos en producción y salidas compiladas
-salida_*/
-fasciculo.yaml
-*.py[cod]
-backups_py/
-backups_css/
-*.bak*
+# Excepciones: conservar ejemplos reproducibles del repositorio
+!ejemplo_articulo/**
+!ejemplo_fasciculo/**
+!ejemplo_ojs/**
+.ejemplo_*/

@@ -1074,12 +1074,78 @@ def es_subtitulo(paragraph, texto_plano: str) -> bool:
     return False
 
 
-def extraer_tabla_docx(table, notas_docx: dict, notas_usadas: list) -> str:
-    """Convierte una tabla de Word a HTML limpio soportando celdas combinadas horizontales."""
+def _extraer_imagenes_celda_docx(
+    cell,
+    part,
+    carpeta_salida_fig: Path | None,
+    prefijo_img: str,
+    contador_img: list[int],
+) -> list[str]:
+    """Extrae imágenes incrustadas (ej. códigos QR) dentro de una celda de Word y devuelve tags <img>."""
+    if part is None:
+        return []
+    ns_a = "{http://schemas.openxmlformats.org/drawingml/2006/main}blip"
+    ns_r = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+    imgs_html = []
+    for blip in cell._tc.iter(ns_a):
+        r_id = blip.attrib.get(ns_r)
+        if not r_id or r_id not in part.related_parts:
+            continue
+        img_part = part.related_parts[r_id]
+        blob = getattr(img_part, "blob", None)
+        if not blob:
+            continue
+        content_type = getattr(img_part, "content_type", "image/png") or "image/png"
+        ext_map = {
+            "image/png": ".png",
+            "image/jpeg": ".jpg",
+            "image/jpg": ".jpg",
+            "image/webp": ".webp",
+            "image/gif": ".gif",
+        }
+        contador_img[0] += 1
+        idx = contador_img[0]
+
+        if carpeta_salida_fig is not None:
+            carpeta_salida_fig.mkdir(parents=True, exist_ok=True)
+            ext = ext_map.get(content_type.lower())
+            if ext:
+                nombre_arch = f"{prefijo_img}_{idx:02d}{ext}"
+                (carpeta_salida_fig / nombre_arch).write_bytes(blob)
+            else:
+                nombre_arch = f"{prefijo_img}_{idx:02d}.png"
+                with Image.open(io.BytesIO(blob)) as im:
+                    if im.mode not in ("RGB", "RGBA"):
+                        im = im.convert("RGB")
+                    im.save(carpeta_salida_fig / nombre_arch, format="PNG")
+            imgs_html.append(
+                f'<img src="figuras/{html.escape(nombre_arch)}" class="img-celda-tabla" alt="Código QR / imagen en tabla" />'
+            )
+        else:
+            b64 = base64.b64encode(blob).decode("ascii")
+            mime = content_type if content_type.startswith("image/") else "image/png"
+            imgs_html.append(
+                f'<img src="data:{mime};base64,{b64}" class="img-celda-tabla" alt="Código QR / imagen en tabla" />'
+            )
+    return imgs_html
+
+
+def extraer_tabla_docx(
+    table,
+    notas_docx: dict,
+    notas_usadas: list,
+    carpeta_salida_fig: Path | None = None,
+    prefijo_img: str = "tab_img",
+) -> str:
+    """Convierte una tabla de Word a HTML limpio soportando celdas combinadas e imágenes/QR incrustados."""
     filas_html = []
+    contador_img = [0]
+    part = getattr(table, "part", None)
+    total_cols = len(table.columns) if hasattr(table, "columns") else 0
+
     for i, row in enumerate(table.rows):
         tag = "th" if i == 0 else "td"
-        celdas = []
+        celdas_info = []
         vistos = set()
         for cell in row.cells:
             tc_id = id(cell._tc)
@@ -1091,14 +1157,47 @@ def extraer_tabla_docx(table, notas_docx: dict, notas_usadas: list) -> str:
                 if (cell._tc.tcPr is not None and cell._tc.tcPr.gridSpan is not None)
                 else 1
             )
-            colspan_attr = f' colspan="{grid_span}"' if grid_span > 1 else ""
-            contenido_celda = "<br>".join(
+            partes_celda = [
                 enlazar_urls_y_correos(paragraph_a_html(p, notas_docx, notas_usadas))
                 for p in cell.paragraphs
                 if p.text.strip()
+            ]
+            imgs_celda = _extraer_imagenes_celda_docx(
+                cell, part, carpeta_salida_fig, prefijo_img, contador_img
             )
-            celdas.append(f"<{tag}{colspan_attr}>{contenido_celda}</{tag}>")
-        filas_html.append(f"<tr>{''.join(celdas)}</tr>")
+            partes_celda.extend(imgs_celda)
+            contenido_celda = "<br>".join(partes_celda)
+            celdas_info.append((grid_span, contenido_celda))
+
+        # Detectar fila intermedia de subtítulo de sección (ej. "Monte Tumbledown"):
+        # Caso A: toda la fila combinada en 1 celda con texto (sin imágenes)
+        # Caso B: texto únicamente en la primera celda y el resto de celdas vacías (en tablas de >= 3 cols)
+        es_subtitulo_fila = False
+        texto_subtitulo = ""
+        if i > 0 and celdas_info:
+            if len(celdas_info) == 1 and celdas_info[0][1].strip() and "<img " not in celdas_info[0][1]:
+                es_subtitulo_fila = True
+                texto_subtitulo = celdas_info[0][1].strip()
+            elif (
+                len(celdas_info) >= 3
+                and celdas_info[0][1].strip()
+                and "<img " not in celdas_info[0][1]
+                and all(not c[1].strip() for c in celdas_info[1:])
+            ):
+                es_subtitulo_fila = True
+                texto_subtitulo = celdas_info[0][1].strip()
+
+        if es_subtitulo_fila:
+            span_total = max(total_cols, sum(c[0] for c in celdas_info), 1)
+            filas_html.append(
+                f'<tr class="fila-subtitulo-tabla"><th colspan="{span_total}" scope="colgroup">{texto_subtitulo}</th></tr>'
+            )
+        else:
+            celdas = []
+            for grid_span, contenido_celda in celdas_info:
+                colspan_attr = f' colspan="{grid_span}"' if grid_span > 1 else ""
+                celdas.append(f"<{tag}{colspan_attr}>{contenido_celda}</{tag}>")
+            filas_html.append(f"<tr>{''.join(celdas)}</tr>")
 
     thead = f"<thead>{filas_html[0]}</thead>" if filas_html else ""
     tbody = f"<tbody>{''.join(filas_html[1:])}</tbody>" if len(filas_html) > 1 else ""
@@ -1166,13 +1265,13 @@ def _leer_csv_a_html(ruta_csv: Path) -> str:
     return f"<table>{thead}{tbody}</table>"
 
 
-def _archivo_tabla_a_html(ruta_archivo: Path) -> str:
+def _archivo_tabla_a_html(ruta_archivo: Path, carpeta_salida_fig: Path | None = None, prefijo_img: str = "tab_img") -> str:
     """Extrae la tabla de un archivo individual (.docx, .xlsx o .csv) y la devuelve como HTML."""
     ext = ruta_archivo.suffix.lower()
     if ext == ".docx":
         doc_t = Document(ruta_archivo)
         if doc_t.tables:
-            return extraer_tabla_docx(doc_t.tables[0], {}, [])
+            return extraer_tabla_docx(doc_t.tables[0], {}, [], carpeta_salida_fig=carpeta_salida_fig, prefijo_img=prefijo_img)
         # Si el autor pegó texto tabulado en lugar de una tabla de Word, convertir líneas con tabulaciones
         lineas = [p.text.strip() for p in doc_t.paragraphs if p.text.strip()]
         if lineas and any("\t" in l for l in lineas):
@@ -1199,6 +1298,7 @@ def resolver_html_tabla(
     info_cfg: dict,
     tablas_lote_html: list[str],
     tablas_embebidas: list[str],
+    carpeta_salida_fig: Path | None = None,
 ) -> str:
     """
     Resuelve el HTML de la Tabla N buscando en orden:
@@ -1213,7 +1313,7 @@ def resolver_html_tabla(
         for base_dir in dirs_tab:
             cand = base_dir / archivo_explicit
             if cand.exists():
-                return _archivo_tabla_a_html(cand)
+                return _archivo_tabla_a_html(cand, carpeta_salida_fig=carpeta_salida_fig, prefijo_img=f"{art_id}_tab{num:02d}_qr")
 
     for base_dir in dirs_tab:
         if not base_dir.exists():
@@ -1222,12 +1322,12 @@ def resolver_html_tabla(
             for ext in (".docx", ".xlsx", ".csv"):
                 cand = base_dir / f"{pat}{ext}"
                 if cand.exists():
-                    return _archivo_tabla_a_html(cand)
+                    return _archivo_tabla_a_html(cand, carpeta_salida_fig=carpeta_salida_fig, prefijo_img=f"{art_id}_tab{num:02d}_qr")
         for cand in sorted(base_dir.iterdir(), key=lambda p: p.name.lower()):
             if not cand.is_file() or cand.suffix.lower() not in (".docx", ".xlsx", ".csv"):
                 continue
             if _coincide_recurso_ojs(cand.stem, art_id, num, ("tabla", "tab", "table", "cuadro")):
-                return _archivo_tabla_a_html(cand)
+                return _archivo_tabla_a_html(cand, carpeta_salida_fig=carpeta_salida_fig, prefijo_img=f"{art_id}_tab{num:02d}_qr")
 
     if (num - 1) < len(tablas_lote_html):
         return tablas_lote_html[num - 1]
@@ -1309,11 +1409,22 @@ def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
         "keywords": "",
         "idioma_resumen_local": "",
         "bloques_cuerpo": [],
+        "titulo_fuentes_documentales": "",
+        "fuentes_documentales": [],
         "referencias": [],
         "notas_usadas": notas_usadas,
         "tablas_embebidas": [extraer_tabla_docx(t, notas_docx, notas_usadas) for t in doc.tables],
     }
 
+    re_fuentes = re.compile(
+        r"^(?:\d+(?:\.\d+)*\.?\s+)?(?:"
+        r"(?:fuentes|archivos|documentos|fontes)(?:\s+(?:documentales|consultad[oa]s|in[eé]dit[oa]s|primari[oa]s|de\s+archivo|hist[oó]ric[oa]s|arquiv[ií]stic[oa]s|manuscrit[oa]s|orales))+"
+        r"|archivos\s+y\s+fuentes(?:\s+documentales)?"
+        r"|(?:documentary|archival|primary|unpublished|manuscript|historical)\s+sources(?:\s+cited)?"
+        r"|archives\s+(?:consulted|cited)"
+        r")\s*[.:]?$",
+        re.I,
+    )
     re_refs = re.compile(
         r"^(?:\d+(?:\.\d+)*\.?\s+)?(?:refer[eê]ncias(?:\s+bibliogr[aá]ficas)?|bibliograf[ií]a|references(?:\s+cited)?|literature\s+cited|bibliography)\s*[.:]?$",
         re.I,
@@ -1348,6 +1459,10 @@ def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
         elif re.match(r"^key\s*-?\s*words?\s*:", texto_plano, re.I) or (low.startswith("keywords") and len(texto_plano) < 300):
             data["keywords"] = html_p
             estado = "cuerpo"
+            continue
+        elif re_fuentes.match(texto_plano):
+            estado = "fuentes_documentales"
+            data["titulo_fuentes_documentales"] = limpiar_enfasis_externo(html_p)
             continue
         elif re_refs.match(texto_plano):
             estado = "referencias"
@@ -1387,6 +1502,9 @@ def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
             data["resumen"] += f"<p>{html_p}</p>"
         elif estado == "abstract":
             data["abstract"] += f"<p>{html_p}</p>"
+        elif estado == "fuentes_documentales":
+            if low not in ("notas", "notes", "notas:", "notes:"):
+                data["fuentes_documentales"].append(html_p)
         elif estado == "referencias":
             data["referencias"].append(html_p)
         elif estado == "cuerpo":
@@ -1397,7 +1515,7 @@ def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
                     "tipo": tipo_rec,
                     "num": int(m_recurso.group(2)),
                 })
-            elif re.match(r"^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+,\s+\d{1,2}\s+de\s+[a-z]+\s+de\s+\d{4}\.?$", texto_plano):
+            elif re.match(r"^[A-ZÁÉÍÓÚÑÜÃÕÇ][A-Za-zÁÉÍÓÚÑÜáéíóúñüãõç'.\-]+(?:\s+(?:de|del|la|las|los|do|dos|da|das|of|the|[A-ZÁÉÍÓÚÑÜÃÕÇ][A-Za-zÁÉÍÓÚÑÜáéíóúñüãõç'.\-]+)){0,4},\s+"r"(?:\d{1,2}\s+(?:de\s+)?[A-Za-záéíóúçãõ]+\s+(?:de\s+)?\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})\.?$", texto_plano):
                 data["bloques_cuerpo"].append({"tipo": "fecha", "html": html_p})
             elif es_subtitulo(p, texto_plano):
                 data["bloques_cuerpo"].append({
@@ -2880,9 +2998,10 @@ def generar_xml_scielo(
             )
         fn_group_block = f'    <fn-group>{nl}{nl.join(fns_xml)}{nl}    </fn-group>{nl}'
 
+    todas_refs_jats = list(art.get("fuentes_documentales", [])) + list(art.get("referencias", []))
     refs_xml = [
         _formatear_referencia_jats(idx, r_html)
-        for idx, r_html in enumerate(art.get("referencias", []), start=1)
+        for idx, r_html in enumerate(todas_refs_jats, start=1)
     ]
 
     return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -2988,7 +3107,7 @@ def compilar_articulo(
     ruta_tablas = carpeta / f"{art_id}_tablas.docx"
     if ruta_tablas.exists():
         doc_t = Document(ruta_tablas)
-        tablas_html = [extraer_tabla_docx(t, {}, []) for t in doc_t.tables]
+        tablas_html = [extraer_tabla_docx(t, {}, [], carpeta_salida_fig=carpeta_salida / "figuras", prefijo_img=f"{art_id}_tab{idx_t+1:02d}_qr") for idx_t, t in enumerate(doc_t.tables)]
     elif art["tablas_embebidas"]:
         tablas_html = art["tablas_embebidas"]
 
@@ -3070,7 +3189,9 @@ def compilar_articulo(
     etiq_refs = "References" if es_ingles else ("Referências bibliográficas" if idioma_art == "pt" else "Referencias bibliográficas")
     etiq_notas = "Notes" if es_ingles else "Notas"
 
-    motor_citas = MotorCitacionesRMA(art["referencias"], estilo_id="semantico")
+    fuentes_doc_lista = art.get("fuentes_documentales", [])
+    todas_entradas_bib = list(fuentes_doc_lista) + list(art["referencias"])
+    motor_citas = MotorCitacionesRMA(todas_entradas_bib, estilo_id="semantico")
     for idx_b, b in enumerate(art["bloques_cuerpo"]):
         blk_id = f"blk-{idx_b}"
         if b["tipo"] == "h2":
@@ -3379,7 +3500,11 @@ def compilar_articulo(
             if orcid_url:
                 meta_autores_head.append(f'    <meta name="citation_author_orcid" content="{html.escape(orcid_url)}">')
     meta_autores_head_str = ("\n" + "\n".join(meta_autores_head)) if meta_autores_head else ""
-    refs_con_backlinks = motor_citas.renderizar_referencias_con_backlinks(art["referencias"])
+    todas_con_backlinks = motor_citas.renderizar_referencias_con_backlinks(todas_entradas_bib)
+    n_fuentes_doc = len(fuentes_doc_lista)
+    fuentes_con_backlinks = todas_con_backlinks[:n_fuentes_doc]
+    refs_con_backlinks = todas_con_backlinks[n_fuentes_doc:]
+    fuentes_html = "\n".join(f"      {r}" for r in fuentes_con_backlinks)
     refs_html = "\n".join(f"      {r}" for r in refs_con_backlinks)
 
     notas_html_section = ""
@@ -3395,7 +3520,9 @@ def compilar_articulo(
             f'    </section>\n'
         )
 
-    titulo_plano = re.sub(r"<[^<]+?>", "", art["titulo_es"]).strip()
+    titulo_principal_html = (art["titulo_en"] if (es_ingles and str(art.get("titulo_en") or "").strip()) else art["titulo_es"])
+    titulo_secundario_html = (art["titulo_es"] if (es_ingles and str(art.get("titulo_en") or "").strip()) else art.get("titulo_en", ""))
+    titulo_plano = re.sub(r"<[^<]+?>", "", titulo_principal_html).strip()
     autores_planos = re.sub(r"<[^<]+?>", "", art["autores"]).strip()
 
     autor_corto_val = str(meta.get("autor_corto", "")).strip()
@@ -3475,12 +3602,22 @@ def compilar_articulo(
         )
         style_tag = f"\n    <style>{estilo_inline_extra}</style>" if estilo_inline_extra else ""
         incluir_bloque_refs = incluir_refs_externas and (bloques_html_cuerpo is None)
-        bloque_refs_final = (
-            f'\n        <h2>{etiq_refs}</h2>\n'
-            f'        <section class="referencias">\n{refs_html}\n        </section>'
-            if incluir_bloque_refs
+        etiq_fuentes_doc = art.get("titulo_fuentes_documentales") or (
+            "Documentary Sources Cited" if es_ingles else ("Fontes documentais" if idioma_art == "pt" else "Fuentes documentales")
+        )
+        bloque_fuentes_str = (
+            f'\n        <h2>{etiq_fuentes_doc}</h2>\n'
+            f'        <section class="referencias fuentes-documentales">\n{fuentes_html}\n        </section>'
+            if (incluir_bloque_refs and fuentes_html.strip())
             else ""
         )
+        bloque_refs_str = (
+            f'\n        <h2>{etiq_refs}</h2>\n'
+            f'        <section class="referencias">\n{refs_html}\n        </section>'
+            if (incluir_bloque_refs and refs_html.strip())
+            else ""
+        )
+        bloque_refs_final = f"{bloque_fuentes_str}{bloque_refs_str}"
         return f"""<!DOCTYPE html>
 <html lang="{idioma_art}">
 <head>
@@ -3512,6 +3649,7 @@ def compilar_articulo(
         <div class="pie-p1-grid">
             <div class="pie-p1-cc">
                 {cc_html_tag}
+                <span class="colchiqui-credit" style="display:block; margin-top:3px; font-size:6.2pt; line-height:1.2; color:#6b7280;">{"Created with Colchiqui v1.1.0" if es_ingles else ("Criado com Colchiqui v1.1.0" if idioma_art == "pt" else "Creado con Colchiqui v1.1.0")}</span>
             </div>
             <div class="pie-p1-centro">
                 <p>Recibido {html.escape(str(meta.get('recibido', '')))}. Recibido con correcciones {html.escape(str(meta.get('correcciones', '')))}. Aceptado {html.escape(str(meta.get('aceptado', '')))}</p>
@@ -3542,9 +3680,9 @@ def compilar_articulo(
         </div>
 
         <div class="bloque-titulos">
-            <h1 class="titulo-es">{art['titulo_es']}</h1>
+            <h1 class="titulo-es">{titulo_principal_html}</h1>
             <div class="acento-titulo"></div>
-            {f"<p class=\"titulo-en\">{art['titulo_en']}</p>" if (not es_layout_editorial_o_intro(art, meta) or str(art.get('titulo_en') or '').strip()) else ""}
+            {f"<p class=\"titulo-en\">{titulo_secundario_html}</p>" if (not es_layout_editorial_o_intro(art, meta) or str(titulo_secundario_html or '').strip()) else ""}
         </div>
 
         <div class="bloque-autoria">
@@ -3571,8 +3709,27 @@ def compilar_articulo(
 </body>
 </html>"""
 
-    # Bloques para PDF incluyendo Referencias bibliográficas al final como bloques fluibles
+    # Bloques para PDF incluyendo Fuentes documentales y Referencias bibliográficas al final como bloques fluibles
     bloques_pdf_base = [dict(x) for x in cuerpo_bloques]
+    if fuentes_doc_lista:
+        etiq_fuentes_pdf = art.get("titulo_fuentes_documentales") or (
+            "Documentary Sources Cited" if es_ingles else ("Fontes documentais" if idioma_art == "pt" else "Fuentes documentales")
+        )
+        bloques_pdf_base.append({
+            "id": "blk-fuentes-h2",
+            "tipo": "h2_refs",
+            "movible": True,
+            "html_pdf": f'<h2 data-blk="blk-fuentes-h2">{etiq_fuentes_pdf}</h2>',
+        })
+        for idx_f, f_html in enumerate(fuentes_doc_lista):
+            fid = f"blk-fuente-{idx_f}"
+            f_html_con_id = fuentes_con_backlinks[idx_f] if idx_f < len(fuentes_con_backlinks) else f_html
+            bloques_pdf_base.append({
+                "id": fid,
+                "tipo": "ref",
+                "movible": True,
+                "html_pdf": f'<div class="referencias fuentes-documentales" data-blk="{fid}">{f_html_con_id}</div>',
+            })
     if art["referencias"]:
         bloques_pdf_base.append({
             "id": "blk-refs-h2",
@@ -4230,13 +4387,15 @@ def auditar_citas_y_referencias(art: dict, cuerpo_bloques: list[dict] | None = N
     las entradas de Referencias bibliográficas, y valida el formato RMA de cada entrada.
     """
     refs_raw_list = art.get("referencias", [])
+    fuentes_raw_list = art.get("fuentes_documentales", [])
     errores_formato_rma, colisiones_ab = validar_formato_referencias_rma(refs_raw_list)
+    todas_raw_audit = list(fuentes_raw_list) + list(refs_raw_list)
 
     refs_parsed = []
     indice_ref_por_clave = {}
     anios_por_autor = {}
 
-    for idx, r_html in enumerate(refs_raw_list, 1):
+    for idx, r_html in enumerate(todas_raw_audit, 1):
         txt = _limpiar_html_citas(r_html)
         txt_sin_num = re.sub(r"^(?:\[\d+\]|\d+[.)])\s+", "", txt)
 
@@ -4271,10 +4430,24 @@ def auditar_citas_y_referencias(art: dict, cuerpo_bloques: list[dict] | None = N
         }
         refs_parsed.append(info_ref)
 
-        if autor_clave and anios:
-            anios_por_autor.setdefault(autor_clave, set()).update(anios)
-            for a in anios:
-                indice_ref_por_clave.setdefault((autor_clave, a), []).append(info_ref)
+        claves_ref = [autor_clave] if autor_clave else []
+        for m_sig in re.findall(r"\(([A-ZÁÉÍÓÚÑÜ]{2,12})\)", autores_raw):
+            sig_c = _normalizar_clave_cita(m_sig)
+            if sig_c and sig_c not in claves_ref:
+                claves_ref.append(sig_c)
+        if "," not in autores_raw:
+            sin_paren = re.sub(r"\([^)]*\)", " ", autores_raw).strip()
+            inits = "".join(w[0] for w in sin_paren.split() if w and w[0].isupper())
+            if len(inits) >= 3:
+                sig_c = _normalizar_clave_cita(inits)
+                if sig_c and sig_c not in claves_ref:
+                    claves_ref.append(sig_c)
+
+        if claves_ref and anios:
+            for cl in claves_ref:
+                anios_por_autor.setdefault(cl, set()).update(anios)
+                for a in anios:
+                    indice_ref_por_clave.setdefault((cl, a), []).append(info_ref)
 
     fragmentos_texto = []
     celdas_tabla = []
@@ -4297,9 +4470,10 @@ def auditar_citas_y_referencias(art: dict, cuerpo_bloques: list[dict] | None = N
     texto_completo = "\n".join(fragmentos_texto)
 
     pat_apellido = (
-        r"(?:(?:de|del|de\s+la|de\s+los|van|von|da|dos|das|le|la|Del|De\s+la)\s+)?"
-        r"[A-ZÁÉÍÓÚÑÜ][A-Za-zÁÉÍÓÚÑÜáéíóúñü'’\-]+"
-        r"(?:\s+(?:(?:de|del|de\s+la|de\s+los|van|von|da|dos|das)\s+)?[A-ZÁÉÍÓÚÑÜ][A-Za-zÁÉÍÓÚÑÜáéíóúñü'’\-]+){0,2}"
+        r"\b(?:(?:de|del|de\s+la|de\s+los|du|van|von|da|dos|das|le|la|Del|De\s+la|Du)\s+)?"
+        r"(?:(?:du|d['’]|mc|mac|o['’]))?[A-ZÁÉÍÓÚÑÜ][A-Za-zÁÉÍÓÚÑÜáéíóúñü'’\-]+"
+        r"(?:\s+(?:(?:de|del|de\s+la|de\s+los|du|van|von|da|dos|das)\s+)?(?:(?:du|d['’]|mc|mac|o['’]))?[A-ZÁÉÍÓÚÑÜ][A-Za-zÁÉÍÓÚÑÜáéíóúñü'’\-]+){0,2}"
+        r"(?:\s*\[[A-ZÁÉÍÓÚÑÜ][^\]]{1,40}\])?"
     )
     pat_autor_cita = (
         rf"{pat_apellido}"

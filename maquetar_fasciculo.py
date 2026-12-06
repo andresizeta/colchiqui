@@ -14,6 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 from maquetar_rma import cargar_config, compilar_articulo
+from preliminares_revista import generar_00b
 
 
 def _resolver_carpeta_articulo(raiz: Path, art_id: str, carpeta_explicit: str = "") -> Path:
@@ -131,6 +132,17 @@ def procesar_fasciculo(carpeta_str: str = ".", formato_cli: str | None = None):
     ruta_resumen = carpeta_salida_global / f"paginacion_v{volumen}n{numero}.txt"
     ruta_resumen.write_text(texto_resumen, encoding="utf-8")
 
+    ruta_00b = generar_00b(
+            raiz=raiz,
+            carpeta_salida=carpeta_salida_global,
+            volumen=volumen,
+            numero=numero,
+            anio=anio,
+            resumen_articulos=resumen,
+            )
+            
+    print(f"Índice preliminar/final (00b) generado en: {ruta_00b}")
+    
     print(texto_resumen)
     print(f"Entregables consolidados y resumen en: {carpeta_salida_global}")
     if errores:

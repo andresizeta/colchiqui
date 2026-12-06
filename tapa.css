@@ -266,3 +266,10 @@ html, body {
   height: 9.8mm;
   max-width: 24mm;
 }
+
+.fecha-manuscrito {
+  text-align: right;
+  font-style: italic;
+  margin: 10pt 0 12pt 0;
+  text-indent: 0;
+}

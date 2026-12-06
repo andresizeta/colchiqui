@@ -41,7 +41,7 @@ _MAPA_LATIN_EXTRA = str.maketrans({
 # Rangos Unicode completos para alfabetos latinos (básico + suplemento + extendido A/B/adicional)
 LETRA_MAY = r"[A-Z\u00C0-\u00D6\u00D8-\u00DE\u0100-\u024F\u1E00-\u1EFF]"
 LETRA_ALL = r"[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u1E00-\u1EFF]"
-APOSTROFO = r"['’‘ʼ´`]"
+APOSTROFO = r"['’‘ʼ´`ʻʼʾˈ]"
 GUION = r"[-‐‑‒–—]"
 PARTICULA_SURNAME = (
     r"(?:(?:de\s+la|de\s+las|de\s+los|van\s+der|van\s+den|von\s+der|"
@@ -84,6 +84,7 @@ def normalizar_clave_autor(texto: str) -> str:
     t = unicodedata.normalize("NFKD", t)
     t = "".join(c for c in t if unicodedata.category(c) != "Mn")
     t = t.lower()
+    t = re.sub(r"['’‘ʼ´`ʻʼʾˈ]+", "", t)
     t = re.sub(r"[^a-z0-9]+", " ", t)
     return re.sub(r"\s+", " ", t).strip()
 
@@ -120,7 +121,7 @@ class ResultadoCitacion:
 class MotorCitacionesRMA:
     """Motor reutilizable para indexar bibliografía, enlazar citas y generar backlinks."""
 
-    RE_ANIO = r"(?:(?:19|20)\d{2}[a-z]?|s\s*/\s*f|s\.\s*f\.|n\.\s*d\.|en\s+prensa|in\s+press)"
+    RE_ANIO = r"(?:(?:1[5-9]|20)\d{2}[a-z]?|s\s*/\s*f|s\.\s*f\.|n\.\s*d\.|en\s+prensa|in\s+press)"
     RE_PAG = (
         r"(?:\s*:\s*\d+(?:\s*[-–—]\s*\d+)?"
         r"|\s*,\s*(?:pp?|págs?|figs?|láms?|tabs?)\.?\s*\d+(?:\s*[-–—]\s*\d+)?)?"
@@ -215,6 +216,20 @@ class MotorCitacionesRMA:
                     "de", "del", "la", "los", "las", "van", "von", "da", "dos", "san"
                 }:
                     claves_sec.append(partes[0])
+
+            # Siglas explícitas entre paréntesis (ej. "Ministerio de Cultura y Deportes (MCD)")
+            for m_sig in re.findall(r"\(([A-ZÁÉÍÓÚÑÜ]{2,12})\)", cabecera):
+                sig_norm = normalizar_clave_autor(m_sig)
+                if sig_norm and sig_norm != clave_primaria and sig_norm not in claves_sec:
+                    claves_sec.append(sig_norm)
+            # Acrónimo por iniciales mayúsculas para entes institucionales sin coma (ej. CEPAL, RISE)
+            if "," not in primer_bloque:
+                sin_paren = re.sub(r"\([^)]*\)", " ", primer_bloque).strip()
+                inits = "".join(w[0] for w in sin_paren.split() if w and w[0].isupper())
+                if len(inits) >= 3:
+                    sig_norm = normalizar_clave_autor(inits)
+                    if sig_norm and sig_norm != clave_primaria and sig_norm not in claves_sec:
+                        claves_sec.append(sig_norm)
 
             entrada = EntradaReferencia(
                 idx=idx,
@@ -400,8 +415,9 @@ class MotorCitacionesRMA:
         )
         fragmento_html = self._normalizar_puntuacion_et_al(fragmento_html)
 
-        re_word = rf"{LETRA_MAY}{LETRA_ALL}*(?:(?:{APOSTROFO}|{GUION}){LETRA_ALL}+)*"
-        re_apellido_comp = rf"(?:{PARTICULA_SURNAME})?{re_word}(?:\s+(?:{PARTICULA_SURNAME})?{re_word}){{0,3}}"
+        re_prefijo_pegado = rf"(?:(?:du|de|del|da|di|van|von|mc|mac|d{APOSTROFO}|o{APOSTROFO}))?"
+        re_word = rf"{re_prefijo_pegado}{LETRA_MAY}{LETRA_ALL}*(?:(?:{APOSTROFO}|{GUION}){LETRA_ALL}+)*"
+        re_apellido_comp = rf"(?:{PARTICULA_SURNAME})?{re_word}(?:\s+(?:{PARTICULA_SURNAME})?{re_word}){{0,3}}(?:\s*\[{LETRA_MAY}[^\]]{{1,40}}\])?"
         re_conector = r"\s+(?:y|e|and|&)\s+"
         re_sufijo_autor = (
             r"(?:(?:\s*,\s*|\s+)(?:et\.?\s+al\.?|y\s+(?:coautores?|colaboradores?|cols?\.|otros)|"
@@ -427,7 +443,7 @@ class MotorCitacionesRMA:
             flags=re.UNICODE,
         )
         pat_item_paren = re.compile(
-            rf"({re_autor})[\s,]*({re_lista_anios})",
+            rf"(?<!{LETRA_ALL})({re_autor})[\s,]*({re_lista_anios})",
             flags=re.UNICODE,
         )
         pat_anio_item = re.compile(
@@ -466,7 +482,7 @@ class MotorCitacionesRMA:
                 anio_base_digits = ""
                 for idx_a, m_ax in enumerate(anios_matches):
                     tok_anio = m_ax.group(1).strip()
-                    m_base = re.match(r"^((?:19|20)\d{2})", tok_anio)
+                    m_base = re.match(r"^((?:1[5-9]|20)\d{2})", tok_anio)
                     if m_base:
                         anio_base_digits = m_base.group(1)
                     elif len(tok_anio) == 1 and tok_anio.isalpha() and anio_base_digits:
@@ -505,7 +521,7 @@ class MotorCitacionesRMA:
             anio_base_digits = ""
             for idx_a, m_ax in enumerate(anios_matches):
                 tok_anio = m_ax.group(1).strip()
-                m_base = re.match(r"^((?:19|20)\d{2})", tok_anio)
+                m_base = re.match(r"^((?:1[5-9]|20)\d{2})", tok_anio)
                 if m_base:
                     anio_base_digits = m_base.group(1)
                 elif len(tok_anio) == 1 and tok_anio.isalpha() and anio_base_digits:

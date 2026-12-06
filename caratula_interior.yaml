@@ -1,0 +1,12 @@
+# Variables por número para v<vol>n<num>a00a.pdf (Páginas 1-2)
+volumen: "19"
+numero: "3"
+anio: "2026"
+lugar_fecha: "Córdoba - Argentina"
+
+# Listado de evaluadores del presente volumen.
+# Podés poner cada entrada como texto completo (nombre + filiación) o como lista.
+evaluadores_volumen:
+  - "Dra. Alejandra Reyero. IIGHI - CONICET/UNNE"
+  - "Dra. Analía Castro Esnal. CONICET- INAPL-UBA"
+  - "Dra. Ana Lucia Guarido. Instituto Nacional de Antropología y Pensamiento Latinoamericano"
