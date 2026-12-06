@@ -53,3 +53,8 @@ fasciculo.yaml
 !ejemplo_ojs/**
 .ejemplo_*/
 extraer.py
+
+# Tapa (en desarrollo local, fuera del repo)
+generar_trama.py
+tapa.*
+trama*.svg
