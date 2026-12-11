@@ -1,5 +1,7 @@
 # Automatización de Maquetación — Revista del Museo de Antropología (RMA)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25076291.svg)](https://doi.org/10.5281/zenodo.25076291)
+
 Este paquete automatiza la generación simultánea del **PDF maquetado** (en formato **tradicional a 2 columnas** para el número actual o **moderno a 1 columna** para el próximo año), la **galería HTML5 para OJS** y el **archivo XML JATS 1.1 / SciELO SPS 1.9 completo y verificado**. Además, incorpora conversión no destructiva a **PDF/A-2b** mediante **Ghostscript** sin alterar el PDF base ni el núcleo de compilación.
 
 ---
@@ -157,4 +159,4 @@ Compilación directa de un artículo ya configurado:
 - **Autor y dirección técnica:** Andrés Darío Izeta ([ORCID: 0000-0002-7209-2683](https://orcid.org/0000-0002-7209-2683)) — *Instituto de Antropología de Córdoba (IDACOR - CONICET / Universidad Nacional de Córdoba)*.
 - **Licencia:** Este software se distribuye bajo licencia **GNU General Public License v3.0 o posterior (GPL-3.0-or-later)**. Consulte el archivo `LICENSE` para más detalles.
 - **Nota metodológica:** El desarrollo de este sistema fue concebido, diseñado, integrado y validado por el autor, con asistencia de herramientas de inteligencia artificial generativa para la codificación.
-- **Cómo citar:** Utilice el botón *"Cite this repository"* de GitHub o los metadatos incluidos en `CITATION.cff`.
+- **Cómo citar:** Izeta, A. D. (2026). *Colchiqui: Sistema de maquetación editorial automatizada y generación de metadatos JATS XML / OJS para revistas científicas* (v1.1.0) [Software]. Zenodo. https://doi.org/10.5281/zenodo.25076291
