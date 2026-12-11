@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrés Darío Izeta (IDACOR - CONICET / Universidad Nacional de Córdoba)
+# ORCID: https://orcid.org/0000-0002-7209-2683
+# Licencia: GNU General Public License v3.0 o posterior (GPL-3.0-or-later)
 """
 Compilador de Número / Fascículo Completo - Revista del Museo de Antropología (RMA)
 Busca automáticamente cada artículo en su subcarpeta (ej. volumen19_n3_54854/),

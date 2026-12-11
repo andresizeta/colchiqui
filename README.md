@@ -149,3 +149,12 @@ Compilación directa de un artículo ya configurado:
 * **Epígrafe único `<caption>` bilingüe con `<title>` y limpieza de prefijos:** Cada `<fig>` y `<table-wrap>` emite un único `<caption>` conforme a `JATS-journalpublishing1.dtd` y SciELO SPS 1.9, con el epígrafe en español en `<title>` (eliminando prefijos reiterados como `Figura 1. Figura 1.`) y la traducción real al inglés como `<p xml:lang="en">` dentro del mismo `<caption>` (descartando textos marcador `Description of Figure/Table N.`).
 * **Referencias duales `<mixed-citation>` + `<element-citation>`:** Cada `<ref>` incluye el texto completo formateado en `<mixed-citation>` junto con su desglose estructurado en `<element-citation publication-type="...">` sin texto ni puntuación suelta entre etiquetas, omitiendo `<label>` cuando la bibliografía no está numerada.
 * **Identificador DOI garantizado en `<article-meta>`:** Se asegura la presencia de `<article-id pub-id-type="doi">` (generando un identificador provisional basado en el ID OJS si aún no se asignó sufijo definitivo, con aviso en consola).
+
+---
+
+## Autoría y Licencia
+
+- **Autor y dirección técnica:** Andrés Darío Izeta ([ORCID: 0000-0002-7209-2683](https://orcid.org/0000-0002-7209-2683)) — *Instituto de Antropología de Córdoba (IDACOR - CONICET / Universidad Nacional de Córdoba)*.
+- **Licencia:** Este software se distribuye bajo licencia **GNU General Public License v3.0 o posterior (GPL-3.0-or-later)**. Consulte el archivo `LICENSE` para más detalles.
+- **Nota metodológica:** El desarrollo de este sistema fue concebido, diseñado, integrado y validado por el autor, con asistencia de herramientas de inteligencia artificial generativa para la codificación.
+- **Cómo citar:** Utilice el botón *"Cite this repository"* de GitHub o los metadatos incluidos en `CITATION.cff`.

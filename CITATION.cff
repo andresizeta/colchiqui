@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Si utiliza este software en su flujo editorial o investigación, por favor cítelo utilizando los siguientes metadatos."
+type: software
+title: "Colchiqui: Sistema de maquetación editorial automatizada y generación de metadatos JATS XML / OJS para revistas científicas"
+abstract: "Herramienta de código abierto para la maquetación automatizada de artículos y fascículos completos de revistas científicas en PDF (WeasyPrint), HTML5 responsivo y XML JATS 1.1 / SciELO SPS 1.9, con sincronización de metadatos para Open Journal Systems (OJS)."
+version: 1.1.0
+date-released: 2026-12-10
+license: GPL-3.0-or-later
+repository-code: "https://github.com/andresizeta/colchiqui"
+keywords:
+  - edicion-cientifica
+  - jats-xml
+  - scielo
+  - ojs
+  - weasyprint
+  - maquetacion-editorial
+  - humanidades-digitales
+authors:
+  - family-names: "Izeta"
+    given-names: "Andrés Darío"
+    orcid: "https://orcid.org/0000-0002-7209-2683"
+    affiliation: "Instituto de Antropología de Córdoba (IDACOR - CONICET / Universidad Nacional de Córdoba)"
