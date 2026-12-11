@@ -24,17 +24,17 @@ jobs:
       - name: Instalar Pango y GTK3 64-bit (MSYS2)
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: false
           install: >-
-            mingw-w64-x86_64-pango
+            mingw-w64-ucrt-x86_64-pango
 
       - name: Configurar variables de entorno WeasyPrint
         shell: pwsh
         run: |
-          $gtkBin = "D:\a\_temp\msys64\mingw64\bin"
+          $gtkBin = "D:\a\_temp\msys64\ucrt64\bin"
           if (-not (Test-Path "$gtkBin\libpango-1.0-0.dll")) {
-            $gtkBin = "C:\msys64\mingw64\bin"
+            $gtkBin = "C:\msys64\ucrt64\bin"
           }
           if (-not (Test-Path "$gtkBin\libpango-1.0-0.dll")) {
             Write-Error "No se encontro libpango-1.0-0.dll"

@@ -3111,6 +3111,12 @@ def compilar_articulo(
     rec = cargar_config(carpeta / f"{art_id}_recursos", obligatorio=False)
     art = parsear_manuscrito(ruta_manuscrito, meta)
 
+    carpeta_salida = carpeta / "salida"
+    carpeta_salida_fig = carpeta_salida / "figuras"
+    carpeta_salida_assets = carpeta_salida / "assets"
+    carpeta_salida_fig.mkdir(parents=True, exist_ok=True)
+    carpeta_salida_assets.mkdir(parents=True, exist_ok=True)
+
     tablas_html = []
     ruta_tablas = carpeta / f"{art_id}_tablas.docx"
     if ruta_tablas.exists():
@@ -3147,11 +3153,6 @@ def compilar_articulo(
                 actual_t["notas"] = datos_t["notas"]
             tablas_cfg[num_t] = actual_t
 
-    carpeta_salida = carpeta / "salida"
-    carpeta_salida_fig = carpeta_salida / "figuras"
-    carpeta_salida_assets = carpeta_salida / "assets"
-    carpeta_salida_fig.mkdir(parents=True, exist_ok=True)
-    carpeta_salida_assets.mkdir(parents=True, exist_ok=True)
 
     logo_rel_cfg = str(meta.get("logo") or rev.get("logo") or "assets/logo_rma.png")
     ruta_logo_origen = (carpeta / logo_rel_cfg) if (carpeta / logo_rel_cfg).exists() else (dir_script / logo_rel_cfg)
