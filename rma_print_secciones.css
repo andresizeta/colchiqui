@@ -1,3 +1,47 @@
+/* Tipografía libre local (SIL OFL) — Perfil Moderno RMA */
+@font-face {
+    font-family: "Montserrat";
+    src: url("/home/andres/AndresIZETA/automatizacion_rma_ojs/assets/fonts/Montserrat-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+}
+@font-face {
+    font-family: "Montserrat";
+    src: url("/home/andres/AndresIZETA/automatizacion_rma_ojs/assets/fonts/Montserrat-SemiBold.ttf") format("truetype");
+    font-weight: 600;
+    font-style: normal;
+}
+@font-face {
+    font-family: "Montserrat";
+    src: url("/home/andres/AndresIZETA/automatizacion_rma_ojs/assets/fonts/Montserrat-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+}
+@font-face {
+    font-family: "Inter";
+    src: url("/home/andres/AndresIZETA/automatizacion_rma_ojs/assets/fonts/Inter-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+}
+@font-face {
+    font-family: "Inter";
+    src: url("/home/andres/AndresIZETA/automatizacion_rma_ojs/assets/fonts/Inter-RegularItalic.ttf") format("truetype");
+    font-weight: 400;
+    font-style: italic;
+}
+@font-face {
+    font-family: "Inter";
+    src: url("/home/andres/AndresIZETA/automatizacion_rma_ojs/assets/fonts/Inter-SemiBold.ttf") format("truetype");
+    font-weight: 600;
+    font-style: normal;
+}
+@font-face {
+    font-family: "Inter";
+    src: url("/home/andres/AndresIZETA/automatizacion_rma_ojs/assets/fonts/Inter-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+}
+
 /* ==========================================================================
    RMA - Perfil moderno a 1 columna con identidad cromática por sección
    Uso: --formato moderno / --formato secciones
@@ -101,7 +145,7 @@ body.perfil-moderno.sec-dosier {
         content: string(running-issn) "\A" counter(page);
         white-space: pre-line;
         text-align: center;
-        font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+        font-family: "Montserrat", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
         font-size: 7.5pt;
         line-height: 1.45;
         color: #555555;
@@ -147,7 +191,7 @@ body.perfil-moderno.sec-dosier {
     width: 100%;
     box-sizing: border-box;
     text-align: left;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Montserrat", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
     font-size: 7.5pt;
     line-height: 1.28;
     color: #4a4a4a;
@@ -160,7 +204,7 @@ body.perfil-moderno.sec-dosier {
     width: 100%;
     box-sizing: border-box;
     text-align: right;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Montserrat", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
     font-size: 7.5pt;
     line-height: 1.28;
     color: #4a4a4a;
@@ -189,7 +233,7 @@ body.perfil-moderno.sec-dosier {
 }
 
 body {
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
     font-size: 10pt;
     line-height: 1.46;
     color: #1f2328;
@@ -764,4 +808,50 @@ table tr.fila-subtitulo-tabla th {
     border-bottom: 0.6pt solid var(--sec-border, #c8c2b8);
     break-after: avoid;
     page-break-after: avoid;
+}
+
+/* Tipografía estructural y alineación a la derecha en portada (Perfil Moderno) */
+h1, h2, h3, h4,
+.titulo-es, .titulo-en,
+.autores, .sigla-rma, .seccion-rma {
+    font-family: "Montserrat", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+}
+
+.bloque-titulos,
+.titulo-es,
+.titulo-en,
+.bloque-autoria,
+.autores,
+.afiliaciones,
+.afil,
+.portada-articulo.layout-editorial-intro .bloque-titulos,
+.portada-articulo.layout-editorial-intro .titulo-es,
+.portada-articulo.layout-editorial-intro .titulo-en,
+.portada-articulo.layout-editorial-intro .bloque-autoria,
+.portada-articulo.layout-editorial-intro .autores,
+.portada-articulo.layout-editorial-intro .afiliaciones,
+.portada-articulo.layout-editorial-intro .afil {
+    text-align: right !important;
+}
+
+.acento-titulo {
+    margin: 0 0 2.2mm auto !important;
+}
+
+.bloque-autoria {
+    border-left: none !important;
+    border-right: 2.5pt solid var(--sec-accent) !important;
+    border-radius: 2.5pt 0 0 2.5pt !important;
+}
+
+/* === AJUSTE AISLADO EXCLUSIVO SECCION EDITORIAL === */
+.portada-articulo.layout-editorial .bloque-titulos {
+    margin-top: 2mm !important;
+    margin-bottom: 3.5mm !important;
+}
+.portada-articulo.layout-editorial .bloque-autoria {
+    margin-top: 2.5mm !important;
+}
+.portada-articulo.layout-editorial .bloque-autoria .afiliaciones {
+    margin-top: 2.5mm !important;
 }

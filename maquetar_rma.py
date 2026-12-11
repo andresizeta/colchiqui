@@ -1367,7 +1367,7 @@ def resolver_categoria_layout(art: dict | None = None, meta: dict | None = None)
 
 
 def es_layout_editorial_o_intro(art: dict | None = None, meta: dict | None = None) -> bool:
-    return resolver_categoria_layout(art, meta) in ("editorial", "intro_dossier")
+    return resolver_categoria_layout(art, meta) in ("intro_dossier",)
 # === FIN CATEGORIA AISLADA ===
 
 def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
@@ -1385,7 +1385,8 @@ def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
     t0_html = limpiar_enfasis_externo(paragraph_a_html(parrafos[0], notas_docx, notas_usadas))
     t1_html = limpiar_enfasis_externo(paragraph_a_html(parrafos[1], notas_docx, notas_usadas))
 
-    if es_breve and re.search(r"(@|orcid|universidad|conicet|instituto|museo|facultad|centro|consejo)", parrafos[2].text, re.I):
+    tiene_titulo_unico = resolver_categoria_layout(None, meta) in ("editorial", "intro_dossier")
+    if tiene_titulo_unico and re.search(r"(@|orcid|universidad|conicet|instituto|museo|facultad|centro|consejo)", parrafos[2].text, re.I):
         # Título único en parrafos[0], autor en parrafos[1], afiliaciones desde parrafos[2]
         titulo_es = t0_html
         titulo_en = ""
@@ -1418,7 +1419,7 @@ def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
 
     re_fuentes = re.compile(
         r"^(?:\d+(?:\.\d+)*\.?\s+)?(?:"
-        r"(?:fuentes|archivos|documentos|fontes)(?:\s+(?:documentales|consultad[oa]s|in[eé]dit[oa]s|primari[oa]s|de\s+archivo|hist[oó]ric[oa]s|arquiv[ií]stic[oa]s|manuscrit[oa]s|orales))+"
+        r"(?:fuentes|archivos|documentos|fontes)(?:\s+(?:documentales|citad[oa]s|consultad[oa]s|in[eé]dit[oa]s|primari[oa]s|de\s+archivo|hist[oó]ric[oa]s|arquiv[ií]stic[oa]s|manuscrit[oa]s|orales))+"
         r"|archivos\s+y\s+fuentes(?:\s+documentales)?"
         r"|(?:documentary|archival|primary|unpublished|manuscript|historical)\s+sources(?:\s+cited)?"
         r"|archives\s+(?:consulted|cited)"
@@ -1526,6 +1527,13 @@ def parsear_manuscrito(ruta_docx: Path, meta: dict | None = None) -> dict:
                 data["bloques_cuerpo"].append({"tipo": "blockquote", "html": html_p})
             else:
                 data["bloques_cuerpo"].append({"tipo": "p", "html": html_p})
+
+    if resolver_categoria_layout(None, meta) == "editorial" and data["bloques_cuerpo"]:
+        _ult = data["bloques_cuerpo"][-1]
+        if _ult.get("tipo") == "p":
+            _plain = re.sub(r"<[^>]+>", "", _ult.get("html", "")).strip()
+            if re.match(r"^[^.\n]{2,60},\s+(?:de\s+)?[a-záéíóúçãõ]+\s+de\s+\d{4}\.?$", _plain, re.I):
+                _ult["tipo"] = "fecha"
 
     return data
 
@@ -3663,7 +3671,7 @@ def compilar_articulo(
         </div>
     </footer>
 
-    <header class="portada-articulo{' layout-editorial-intro' if es_layout_editorial_o_intro(art, meta) else ''}">
+    <header class="portada-articulo{' layout-editorial-intro' if es_layout_editorial_o_intro(art, meta) else (' layout-editorial' if resolver_categoria_layout(art, meta) == 'editorial' else '')}">
         <div class="cabezal-revista">
             <div class="marca-rma-vertical">
                 {logo_html_tag}
@@ -3682,7 +3690,7 @@ def compilar_articulo(
         <div class="bloque-titulos">
             <h1 class="titulo-es">{titulo_principal_html}</h1>
             <div class="acento-titulo"></div>
-            {f"<p class=\"titulo-en\">{titulo_secundario_html}</p>" if (not es_layout_editorial_o_intro(art, meta) or str(titulo_secundario_html or '').strip()) else ""}
+            {f"<p class=\"titulo-en\">{titulo_secundario_html}</p>" if str(titulo_secundario_html or '').strip() else ""}
         </div>
 
         <div class="bloque-autoria">

@@ -404,12 +404,12 @@ def generar_00b(
 
     html = f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><style>
-@page {{ size: A4; margin: 18mm 20mm; }}
-body {{ font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif; font-size: 9pt; color: #111; margin: 0; }}
-.enc-tit {{ font-size: 13pt; font-weight: 700; margin: 0 0 2pt 0; }}
-.enc-sub {{ font-size: 9pt; color: #444; margin: 0 0 12pt 0; border-bottom: 1pt solid #222; padding-bottom: 6pt; }}
-.sec-titulo {{ font-size: 10pt; font-weight: 700; margin: 12pt 0 6pt 0; padding-bottom: 2.5pt; border-bottom: 0.75pt solid #222; break-after: avoid; }}
-.art-item {{ margin-bottom: 6pt; break-inside: avoid; }}
+@page {{ size: A4; margin: 13mm 18mm; }}
+body {{ font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif; font-size: 8.2pt; line-height: 1.18; color: #111; margin: 0; }}
+.enc-tit {{ font-size: 12pt; font-weight: 700; margin: 0 0 1.5pt 0; }}
+.enc-sub {{ font-size: 8.5pt; color: #444; margin: 0 0 8pt 0; border-bottom: 1pt solid #222; padding-bottom: 4pt; }}
+.sec-titulo {{ font-size: 9.2pt; font-weight: 700; margin: 8pt 0 4pt 0; padding-bottom: 1.5pt; border-bottom: 0.75pt solid #222; break-after: avoid; }}
+.art-item {{ margin-bottom: 3.5pt; break-inside: avoid; }}
 .art-titulo {{ font-style: italic; font-weight: 400; margin-bottom: 1.5pt; }}
 .art-fila {{ width: 100%; border-collapse: collapse; }}
 .art-fila td {{ padding: 0; vertical-align: baseline; font-style: normal; font-weight: 400; }}

@@ -1192,6 +1192,16 @@ def pagina_principal():
                         icon="save",
                         on_click=lambda: guardar_fasciculo_yaml(),
                     ).props("outline color=primary no-caps").classes("font-semibold")
+                    btn_aud_fasc = ui.button(
+                        "Auditar Metadatos",
+                        icon="fact_check",
+                        on_click=lambda: auditar_fasciculo_ui(),
+                    ).props("outline color=teal no-caps").classes("font-semibold")
+                    btn_aud_sal = ui.button(
+                        "Auditar Salida",
+                        icon="verified",
+                        on_click=lambda: auditar_salida_ui(),
+                    ).props("outline color=indigo no-caps").classes("font-semibold")
                     btn_comp_fasc = ui.button(
                         "Compilar Número Completo",
                         icon="auto_awesome_motion",
@@ -1338,6 +1348,68 @@ def pagina_principal():
 
                 (RAIZ / "fasciculo.yaml").write_text("\n".join(lineas) + "\n", encoding="utf-8")
                 ui.notify("fasciculo.yaml guardado correctamente", type="positive")
+
+            async def auditar_fasciculo_ui():
+                guardar_fasciculo_yaml()
+                btn_aud_fasc.disable()
+                btn_comp_fasc.disable()
+                spinner_f.classes(remove="hidden")
+                consola_fasc.clear()
+                consola_fasc.push("▶ Ejecutando auditoría previa de metadatos y secciones...")
+
+                proceso = await asyncio.create_subprocess_exec(
+                    sys.executable, "-u", "maquetar_fasciculo.py", ".", "--solo-auditar",
+                    cwd=str(RAIZ),
+                    env=_env_utf8(),
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.STDOUT,
+                )
+                while True:
+                    linea = await proceso.stdout.readline()
+                    if not linea:
+                        break
+                    consola_fasc.push(linea.decode("utf-8", errors="replace").rstrip())
+
+                rc = await proceso.wait()
+                spinner_f.classes(add="hidden")
+                btn_aud_fasc.enable()
+                btn_comp_fasc.enable()
+                if rc == 0:
+                    ui.notify("Auditoría aprobada: todos los metadatos y secciones están OK.", type="positive")
+                else:
+                    ui.notify("Auditoría con alertas: revisá el registro antes de compilar.", type="negative")
+
+            async def auditar_salida_ui():
+                guardar_fasciculo_yaml()
+                btn_aud_fasc.disable()
+                btn_aud_sal.disable()
+                btn_comp_fasc.disable()
+                spinner_f.classes(remove="hidden")
+                consola_fasc.clear()
+                consola_fasc.push("▶ Ejecutando auditoría post-compilación de entregables (PDF/HTML/XML/00b)...")
+
+                proceso = await asyncio.create_subprocess_exec(
+                    sys.executable, "-u", "maquetar_fasciculo.py", ".", "--solo-auditar-salida",
+                    cwd=str(RAIZ),
+                    env=_env_utf8(),
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.STDOUT,
+                )
+                while True:
+                    linea = await proceso.stdout.readline()
+                    if not linea:
+                        break
+                    consola_fasc.push(linea.decode("utf-8", errors="replace").rstrip())
+
+                rc = await proceso.wait()
+                spinner_f.classes(add="hidden")
+                btn_aud_fasc.enable()
+                btn_aud_sal.enable()
+                btn_comp_fasc.enable()
+                if rc == 0:
+                    ui.notify("Salida verificada: PDFs, HTMLs, XMLs e índice 00b sin alertas.", type="positive")
+                else:
+                    ui.notify("Se detectaron alertas en los archivos de salida.", type="negative")
 
             async def compilar_fasciculo_ui():
                 guardar_fasciculo_yaml()

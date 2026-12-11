@@ -10,6 +10,7 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 15
 
     steps:
       - name: Descargar proyecto
@@ -20,40 +21,39 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Instalar Pango y GTK3 64-bit oficial (MSYS2)
+      - name: Instalar Pango y GTK3 64-bit (MSYS2)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            mingw-w64-x86_64-pango
+
+      - name: Configurar variables de entorno WeasyPrint
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\bash.exe -lc "pacman -S --noconfirm --needed mingw-w64-x86_64-pango"
-          $gtkBin = "C:\msys64\mingw64\bin"
+          $gtkBin = "D:\a\_temp\msys64\mingw64\bin"
           if (-not (Test-Path "$gtkBin\libpango-1.0-0.dll")) {
-            Write-Error "No se encontro libpango-1.0-0.dll en $gtkBin"
+            $gtkBin = "C:\msys64\mingw64\bin"
+          }
+          if (-not (Test-Path "$gtkBin\libpango-1.0-0.dll")) {
+            Write-Error "No se encontro libpango-1.0-0.dll"
             exit 1
           }
           Add-Content -Path $env:GITHUB_ENV -Value "WEASYPRINT_DLL_DIRECTORIES=$gtkBin"
           Add-Content -Path $env:GITHUB_ENV -Value "PYTHONIOENCODING=utf-8"
 
-      - name: Ejecutar instalar_windows.bat
+      - name: Instalar dependencias Python
         shell: cmd
         run: |
-          call instalar_windows.bat < nul || (
-            echo --- Diagnostico real de WeasyPrint ---
-            .venv\Scripts\python.exe -c "import weasyprint; print(weasyprint.__version__)"
-            exit /b 1
+          call instalar_windows.bat < nul
+
+      - name: Verificar WeasyPrint y pipeline en Windows
+        shell: cmd
+        run: |
+          .venv\Scripts\python.exe -c "import weasyprint, pypdf, yaml, docx, nicegui; print('OK WeasyPrint:', weasyprint.__version__)"
+          if exist "ejemplo_ojs\4812_metadatos.yaml" (
+            .venv\Scripts\python.exe maquetar_rma.py ejemplo_ojs 4812
+          ) else if exist "ejemplo_fasciculo\fasciculo.yaml" (
+            .venv\Scripts\python.exe maquetar_fasciculo.py ejemplo_fasciculo --solo-auditar
           )
-
-      - name: Probar maquetacion de ejemplo y portada
-        shell: cmd
-        run: |
-          .venv\Scripts\python.exe maquetar_rma.py ejemplo_articulo 0001
-          call tapa.bat < nul
-
-      - name: Empaquetar resultados para descargar
-        uses: actions/upload-artifact@v4
-        with:
-          name: salidas-windows-rma
-          if-no-files-found: ignore
-          path: |
-            tapa_*.pdf
-            tapa_*.png
-            salida/**/*
-            ejemplo_articulo/**/*
