@@ -60,10 +60,10 @@ tapa.*
 trama*.svg
 tapas_generadas/
 
-# Logos institucionales locales (no incluir en repositorio público)
-assets/RMA.png
-assets/white/
 
-# Logos institucionales locales (no incluir en repositorio público)
+
+# Logos propios de cada revista (no incluir en repositorio público)
 assets/RMA.png
-assets/white/
+assets/logo_rma.*
+assets/white/logo_rma.*
+assets/white/rma_1960.*
